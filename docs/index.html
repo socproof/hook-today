@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hook Today - a first fishing trip, step by step</title>
+<meta name="description" content="A free Android app for people who have never fished. It picks a place and an hour between Goolwa and Victor Harbor, South Australia, and shows every step in pictures.">
+<meta property="og:title" content="Hook Today - a first fishing trip, step by step">
+<meta property="og:description" content="Where to go, when, and how to catch a fish. Goolwa to Victor Harbor, South Australia. Free, for Android.">
+<meta property="og:image" content="https://socproof.github.io/hook-today/img/share.png">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="img/touch-icon.png">
+<style>
+:root{--ink:#12312f;--paper:#fbf8ec;--sky:#f4f0df;--bay:#cfe0da;--line:#6f8a85;--red:#b32f0a;--warn:#fff0c9;
+--head:"Roboto Condensed","Arial Narrow","Helvetica Neue Condensed Bold","Helvetica Neue",Arial,sans-serif;
+--body:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bay);color:var(--ink);font:18px/1.55 var(--body)}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+h1,h2,h3{font-family:var(--head);font-stretch:condensed;font-weight:700;line-height:1.08;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,42px);margin-bottom:14px}
+h3{font-size:23px;margin-bottom:6px}
+.lead{max-width:60ch;margin-bottom:36px}
+section{padding:80px 0}
+
+header{background:var(--sky);border-bottom:3px solid var(--ink)}
+.hero{display:grid;grid-template-columns:1fr 1.15fr;gap:48px;align-items:center;padding-top:64px;padding-bottom:64px}
+h1{font-size:clamp(52px,8vw,92px);letter-spacing:-.01em;margin-bottom:16px}
+.sub{font-size:clamp(20px,2.2vw,25px);line-height:1.4;max-width:26ch;margin-bottom:28px}
+.scene{width:100%;border:3px solid var(--ink);border-radius:22px}
+.button{display:inline-block;background:var(--red);color:#fff;font-weight:700;font-size:20px;text-decoration:none;padding:17px 30px;border-radius:14px}
+.button:hover{background:var(--ink)}
+.meta{margin-top:16px;font-size:15px}
+
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
+figure img{border:3px solid var(--ink);border-radius:26px}
+figcaption{margin-top:16px}
+figcaption b{display:block;font:700 22px/1.15 var(--head);margin-bottom:4px}
+
+.knot{background:var(--paper)}
+.strip{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:32px 24px}
+.strip img{width:100%;border:1px solid var(--line);border-radius:14px;margin-bottom:10px}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}
+.places{columns:2;column-gap:32px;list-style:none}
+.places li{padding:9px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+
+.honest{background:var(--ink);color:var(--paper)}
+.honest img{width:100%;border-radius:18px}
+.honest .two{align-items:center}
+.honest ul{padding-left:1.1em;display:grid;gap:12px}
+
+ol.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin-bottom:40px}
+.steps li{counter-increment:s;border-top:3px solid var(--ink);padding-top:12px}
+.steps li::before{content:counter(s);display:block;font:700 44px/1.1 var(--head)}
+footer{border-top:3px solid var(--ink);padding:28px 0 48px;font-size:15px}
+footer p+p{margin-top:8px}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+@media (max-width:820px){
+section{padding:56px 0}
+.hero{grid-template-columns:1fr;gap:32px;padding-top:36px;padding-bottom:0}
+.scene{width:calc(100% + 48px);max-width:none;margin:0 -24px;border-width:3px 0 0;border-radius:0}
+.shots,.two,ol.steps{grid-template-columns:1fr}
+.shots figure{max-width:300px;margin:0 auto}
+.strip{grid-template-columns:1fr 1fr;gap:24px 16px}
+.strip li{font-size:16px;line-height:1.4}
+}
+@media (max-width:480px){.places{columns:1}}
+</style>
+</head>
+<body>
+
+<header>
+<div class="wrap hero">
+<div>
+<h1>Hook Today</h1>
+<p class="sub">Never fished before? Get a place, an hour and every step in pictures.</p>
+<a class="button" href="https://github.com/socproof/hook-today/releases/download/app-0.3/HookToday-0.3.apk">Download for Android</a>
+<p class="meta">Version 0.3, early test · APK, 0.7 MB · Android 8 or newer · English and Russian · free, no ads, no account</p>
+</div>
+<img class="scene" src="img/river.svg" width="320" height="180" alt="An angler in a straw hat on a river bank, a pelican on the water">
+</div>
+</header>
+
+<main>
+<section>
+<div class="wrap">
+<h2>One plan for the day</h2>
+<p class="lead">Tell it where you are and how far you can drive. It checks the wind and the waves, picks a place and says how good the chance is: low, medium or high.</p>
+<div class="shots">
+<figure><img loading="lazy" src="img/plan.jpg" width="720" height="1480" alt="A plan: Goolwa river bank, 5:30 to 8:30, medium chance, carp"><figcaption><b>Where and when</b>The danger to watch for comes first, the fish second.</figcaption></figure>
+<figure><img loading="lazy" src="img/knot.jpg" width="720" height="1480" alt="A knot step with a large picture"><figcaption><b>One step at a time</b>Big pictures and big buttons for wet hands.</figcaption></figure>
+<figure><img loading="lazy" src="img/cast.jpg" width="720" height="1480" alt="A casting step with a large picture"><figcaption><b>From shop to kitchen</b>What to buy, how to cast, what to let go, how to cook the rest.</figcaption></figure>
+</div>
+</div>
+</section>
+
+<section class="knot">
+<div class="wrap">
+<h2>The only knot you need</h2>
+<p class="lead">The same knot ties a hook, a swivel or a squid jig. Try it at home on a piece of string.</p>
+<ol class="strip">
+<li><img loading="lazy" src="img/knot1.svg" width="320" height="180" alt="">Push 15-20 cm of line through the eye.</li>
+<li><img loading="lazy" src="img/knot2.svg" width="320" height="180" alt="">Wrap the loose end around the line 7 times.</li>
+<li><img loading="lazy" src="img/knot3.svg" width="320" height="180" alt="">Put the end through the small gap next to the eye.</li>
+<li><img loading="lazy" src="img/knot4.svg" width="320" height="180" alt="">A big loop has formed. Put the end through it.</li>
+<li><img loading="lazy" src="img/knot5.svg" width="320" height="180" alt="">Wet it. Pull the long line slowly until the wraps sit tight.</li>
+<li><img loading="lazy" src="img/knot6.svg" width="320" height="180" alt="">Cut the loose end, leave 2 mm. Pull hard to test it.</li>
+</ol>
+</div>
+</section>
+
+<section>
+<div class="wrap two">
+<div>
+<h2>Goolwa to Victor Harbor</h2>
+<p>For now the app knows eight places on the south coast of South Australia, and six kinds of catch: carp, tommy ruff, garfish, mullet, salmon trout and squid. The rest of the Fleurieu Peninsula is next.</p>
+</div>
+<ul class="places">
+<li>Goolwa, river bank on Barrage Road</li>
+<li>Sugars Beach, Hindmarsh Island</li>
+<li>Horseshoe Bay jetty, Port Elliot</li>
+<li>Victor Harbor town beach</li>
+<li>Granite Island causeway, Victor Harbor</li>
+<li>Screwpile Jetty, Granite Island</li>
+<li>The Bluff jetty, Encounter Bay</li>
+<li>Inman River, Victor Harbor</li>
+</ul>
+</div>
+</section>
+
+<section class="honest">
+<div class="wrap two">
+<img loading="lazy" src="img/storm.svg" width="320" height="180" alt="A wave breaking over a jetty">
+<div>
+<h2>Some days it says stay home</h2>
+<ul>
+<li>In strong wind or big waves it closes the exposed places. You still decide on the spot: watch the water for ten minutes first.</li>
+<li>This is a test version. Nobody has walked these places for the app yet, and shop addresses and prices come from web searches.</li>
+<li>Fishing limits change. Check the <a href="https://pir.sa.gov.au/recreational_fishing/rules">official rules</a> before you keep a fish. Old limits hide themselves in the app.</li>
+<li>Your position and your trip notes stay on the phone.</li>
+</ul>
+</div>
+</div>
+</section>
+
+<section>
+<div class="wrap">
+<h2>How to install</h2>
+<p class="lead">The app is not on Google Play, so your phone will ask for permission. That is normal for APK files.</p>
+<ol class="steps">
+<li>Open this page on your phone and tap Download.</li>
+<li>Open the file and allow installing from this source. If Play Protect warns about an unknown app, choose More details, then Install anyway.</li>
+<li>Start Hook Today and say where you are, or choose a town.</li>
+</ol>
+<a class="button" href="https://github.com/socproof/hook-today/releases/download/app-0.3/HookToday-0.3.apk">Download for Android</a>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap">
+<p>Not an official government app. The chance is a judgement from guides and catch reports, not a promise.</p>
+<p>Weather in the app: <a href="https://open-meteo.com/">Open-Meteo</a>, CC BY 4.0. Found a mistake? <a href="https://github.com/socproof/hook-today/issues">Tell us here</a>.</p>
+</div>
+</footer>
+</body>
+</html>
