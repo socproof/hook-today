@@ -1,0 +1,691 @@
+// Moving close-ups. Every frame is drawn from the time alone, so a film can stop, step and run back.
+// Used by app.js through MOTION.play; which film belongs to which method is in data.js.
+const MOTION = (() => {
+  const INK = '#12312F', GO = '#D63C10', STEEL = '#B9C4BF', DARK = '#4F5F5C', PAPER = '#F4F0DF', CREAM = '#FBF8EC', SKIN = '#D29A72', SKIND = '#B27A54', CORK = '#D3A66C', CORKD = '#B38449', BLANK = '#3E2B1C', SHIRT = '#2F7480', SHIRTD = '#1F5964', SEA = '#8DBDB6', SEAD = '#6CA39D', SAND = '#DCBF84', SANDD = '#A98650', PALE = '#F0A486', WEED = '#4E6B45';
+  const n = (x) => Math.round(x * 10) / 10;
+  const p = (d, c = INK, w = 3, extra = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`;
+  const f = (d, c, w = 0) => `<path d="${d}" fill="${c}"${w ? ` stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"` : ''}/>`;
+  const dot = (x, y, r, c, w = 2) => `<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="${c}" stroke="${INK}" stroke-width="${w}"/>`;
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const mix = (a, b, k) => a + (b - a) * k;
+  const soft = (t, a, b) => { const k = clamp((t - a) / (b - a)); return k * k * (3 - 2 * k); };
+  // Value over time from [time, value] pairs, soft between them. Values may be lists.
+  const track = (keys, t) => {
+    let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+    const [a, x] = keys[i], [b, y] = keys[i + 1], k = soft(t, a, b);
+    return Array.isArray(x) ? x.map((v, j) => mix(v, y[j], k)) : mix(x, y, k);
+  };
+  // Finger as a chain of bones: joints first, then an ink edge and a skin fill, so that it can grow out of the hand.
+  const chain = (from, bones) => bones.reduce((a, [len, deg]) => { const [x, y] = a[a.length - 1], k = deg * Math.PI / 180; return [...a, [x + len * Math.cos(k), y + len * Math.sin(k)]]; }, [from]);
+  const flesh = (pts, wide, extra, c) => pts.slice(1).map((b, i) => {
+    // Tapered bone: a quad between two circles.
+    const a = pts[i], ra = wide[i] / 2 + extra, rb = wide[i + 1] / 2 + extra, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (a[1] - b[1]) / l, ny = (b[0] - a[0]) / l;
+    return `<path fill="${c}" d="M${n(a[0] + nx * ra)} ${n(a[1] + ny * ra)}A${n(ra)} ${n(ra)} 0 1 1 ${n(a[0] - nx * ra)} ${n(a[1] - ny * ra)}L${n(b[0] - nx * rb)} ${n(b[1] - ny * rb)}A${n(rb)} ${n(rb)} 0 1 1 ${n(b[0] + nx * rb)} ${n(b[1] + ny * rb)}Z"/>`;
+  }).join('');
+  const edge = (pts, wide) => flesh(pts, wide, 2.5, INK), skin = (pts, wide, c = SKIN) => flesh(pts, wide, 0, c);
+
+  // Right hand on the rod, seen from its back. This frame never changes; only the index finger is added to it.
+  // Proportions from a real hand: index finger as long as the back of the hand, a finger a fifth of its breadth.
+  // Folded fingers show only the first bone; they end in a bent joint, which is square, not in a round fingertip.
+  const FOLDED = [
+    'M-20 12C-23 19 -25 28 -24 34C-24 40 -20 43 -14 43C-7 43 -4 40 -4 35C-4 28 -2 21 0 16Z',
+    'M-3 8C-5 19 -6 29 -5 38C-5 44 -1 46 6 46C13 46 16 43 16 38C16 28 18 17 20 6Z',
+    'M17 -6C17 10 16 20 17 30C17 36 20 39 27 39C34 39 37 36 37 30C37 19 40 4 44 -14Z',
+  ];
+  const BACK = 'M-232 -152C-180 -124 -120 -98 -64 -75C-40 -66 -14 -57 10 -49.500C20 -46.500 30 -43.500 38 -41.400C46 -38 49 -32 49 -24C49 -12 44 0 38 8C30 18 8 24 -10 24C-24 24 -34 18 -44 8C-56 -4 -68 -14 -84 -21C-130 -39 -190 -57 -248 -80Z';
+  // The reel stem passes between the ring finger and the middle finger.
+  const gap = (i, body) => `<g transform="translate(${[-9, -9, 3][i]} 0)">${body}</g>`;
+  const handUnder = () => FOLDED.map((d, i) => gap(i, p(d, INK, 5))).join('');
+  const handOver = () => f(BACK, SKIN, 2.6)
+    + FOLDED.map((d, i) => gap(i, f(d, SKIN) + (i ? p(['', 'M-5 38C-6 29 -5 21 -3 12', 'M17 30C16 21 17 12 18 2'][i], INK, 2.4) : ''))).join('')
+    + f('M-248 -80C-190 -57 -130 -39 -84 -21C-68 -14 -56 -4 -44 8C-41 11 -38 14 -35 16C-37 4 -48 -12 -60 -22C-80 -36 -106 -42 -130 -50C-172 -66 -210 -80 -242 -94Z', SKIND) + p('M-248 -80C-190 -57 -130 -39 -84 -21C-68 -14 -56 -4 -44 8C-41 11 -38 14 -35 16', INK, 2.6)
+    // The bent joints turn away from the light.
+    + ['M-24 33C-24 40 -20 42 -14 42C-8 42 -5 40 -5 34C-10 37 -19 36 -24 33Z', 'M-4 36C-4 44 -1 46 6 46C12 46 15 43 15 37C10 40 1 40 -4 36Z', 'M18 29C18 36 21 38 27 38C33 38 36 36 36 30C31 32 23 32 18 29Z'].map((d, i) => gap(i, f(d, SKIND))).join('')
+    // Knuckles and the wrist.
+    + p('M-20 6C-15 3 -8 4 -4 9M-1 -6C5 -9 13 -7 17 -2M17 -13C22 -17 30 -16 34 -11', SKIND, 2.6) + p('M-24 -8C-14 -12 -4 -14 2 -14M-8 -30C2 -34 10 -36 18 -35', SKIND, 1.6) + p('M-66 -64C-72 -54 -76 -44 -78 -36', SKIND, 2.2)
+    + f('M-270 -176C-232 -156 -204 -140 -178 -128C-180 -104 -188 -82 -200 -62C-226 -72 -250 -84 -276 -98Z', SHIRT, 2.6) + f('M-276 -112C-250 -98 -222 -84 -195 -74L-200 -62C-226 -72 -250 -84 -276 -98Z', SHIRTD);
+
+  // Left hand, palm to us: the thumb is on the left, the free fingers fan out behind the index finger.
+  // We see pads and creases, never nails; that is what tells it from a right hand. Thumb and index close on 0,0.
+  const PINCH = { index: [[[34, 76], [38, 28], [22, 5], [3, 0]], [22, 18.5, 16, 13]], thumb: [[[9, 128], [-15, 92], [-21, 46], [-5, 8]], [40, 27, 20, 15]] };
+  const FAN = [[[[88, 98], [105, 62], [110, 38], [106, 20]], [19, 16, 14, 11.5]], [[[72, 86], [85, 40], [87, 11], [80, -9]], [21, 18, 16, 13]], [[[54, 78], [62, 29], [62, -3], [53, -25]], [22, 19, 17, 14]]];
+  const PALM = 'M22 74C40 64 82 74 97 96C101 122 90 150 76 172C70 186 69 204 70 236H8C8 204 6 186 -2 166C-12 146 -14 124 -8 108C0 96 10 84 22 74Z';
+  // A crease runs across the inner side of a joint.
+  const crease = ([pts, wide], i) => { const [a, b] = [pts[i - 1], pts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (a[1] - b[1]) / l, ny = (b[0] - a[0]) / l, r = wide[i] * 0.3, [x, y] = pts[i]; return p(`M${n(x - nx * r)} ${n(y - ny * r)}L${n(x + nx * r)} ${n(y + ny * r)}`, SKIND, 2); };
+  const finger = (g) => edge(...g) + skin(...g) + crease(g, 1) + crease(g, 2);
+  const pinchBack = p(PALM, INK, 5) + FAN.map(finger).join('') + finger(PINCH.index) + f(PALM, SKIN)
+    + f('M97 96C101 122 90 150 76 172C70 186 69 204 70 236H56C56 204 58 184 66 166C78 146 90 122 97 96Z', SKIND)
+    + p('M80 104C64 98 50 100 38 110M84 122C66 124 48 120 34 104M34 104C30 128 24 146 26 164', SKIND, 2.2)
+    + f('M2 222H76L84 380H-6Z', SHIRT, 2.6) + f('M56 222H76L84 380H62Z', SHIRTD);
+  const pinchThumb = edge(...PINCH.thumb) + skin(...PINCH.thumb) + f('M22 78C34 84 38 104 34 124C30 146 26 156 24 170H4C-4 160 -9 150 -10.500 140C-11.500 130 -10 118 -4 108Z', SKIN) + p('M34 104C32 128 26 146 26 164', SKIND, 2.2) + p('M-28 48q7 4 14 0', SKIND, 2);
+
+  // The thumb without its root: it closes over the wire in front of the reel, the rest of the hand stays behind.
+  const front = PINCH.thumb.map((a) => a.slice(1)), pinchTip = edge(...front) + skin([[-10, 103], [-15, 92]], [25, 27]) + skin(...front) + p('M-28 48q7 4 14 0', SKIND, 2);
+
+  // Index finger: the angle of each bone. Bones only ever bend towards the palm, so the angles grow along the finger.
+  const REST = [11, 22, 32], REACH = [38, 57, 70], HOOK = [18, 76, 122], FREE = [4, 9, 15];
+
+  // Close-up shared by the films: right hand, rod, reel, line and the left hand when it is needed.
+  // back: tilt of the rod; arm: wire arm, 1 over the spool, -1 flipped away; turns: turns of the handle so far;
+  // line: 'tight', 'held', 'fly' or 'slack' (with sag); come: how far the left hand has come; wind: 0 at the wire arm, 1 at the handle.
+  function closeup({ t, x, y, k = 1, back, arm = 1, turns = 0, bend = REST, slip = 0.45, line: kind = 'tight', sag = 0, open = false, come = 0, wind = 0, wireGo = false, mark = () => '' }) {
+    if (turns) arm = Math.cos(turns * 2 * Math.PI);
+    const bones = chain([35, -29], [[50, bend[0]], [31, bend[1]], [22, bend[2]]]), wide = [23, 19.5, 17, 14];
+    const pad = (bend[2] + 90) * Math.PI / 180, tip = [mix(bones[2][0], bones[3][0], slip) + 9 * Math.cos(pad), mix(bones[2][1], bones[3][1], slip) + 9 * Math.sin(pad)];
+
+    // Rod, reel and hand lie along the x axis, the hand at 0,0; the whole group turns with the rod.
+    const ring = [168, 27], lip = [80, turns ? 82 - 24 * arm : 58], roller = [90, 80 - 44 * arm];
+    const rod = f('M60 -6L420 -3V3L60 6Z', BLANK, 1.6) + f('M-190 -10C-196 -6 -196 6 -190 10L-40 11V-11Z', CORK, 2.4) + p('M-172 -4h12M-140 3h16M-104 -3h14M-78 4h10', CORKD, 2.4) + f('M-42 -12H58L66 -7V7L58 12H-42Z', DARK, 2.4)
+      + p(`M160 4L${ring[0]} 14L176 4`, INK, 3) + `<ellipse cx="${ring[0]}" cy="${ring[1]}" rx="7" ry="13" fill="none" stroke="${INK}" stroke-width="7"/><ellipse cx="${ring[0]}" cy="${ring[1]}" rx="7" ry="13" fill="none" stroke="${STEEL}" stroke-width="3"/>`;
+    const crank = turns * 2 * Math.PI + 1.2, knob = [-4 + 46 * Math.cos(crank), 82 + 46 * Math.sin(crank)];
+    const handle = p(`M-4 82L${knob.map(n).join(' ')}`, INK, 12) + p(`M-4 82L${knob.map(n).join(' ')}`, STEEL, 7) + dot(...knob, 11, DARK, 2.4);
+    const wraps = [0, 1, 2, 3, 4, 5].map((i) => `M${38 + i * 6} 60C${35 + i * 6} 74 ${35 + i * 6} 90 ${38 + i * 6} 104`).join('');
+    const wire = `M22 82C24 ${n(82 - 66 * arm)} 98 ${n(82 - 72 * arm)} 96 ${n(82 - 14 * arm)}`;
+    const wireD = p(wire, INK, 9) + p(wire, wireGo ? GO : STEEL, 5);
+    const reel = f('M2 11H30L21 34L19 56H3L7 34Z', DARK, 2.4)
+      + f('M-34 80C-34 58 -18 48 2 50C18 52 26 62 26 82C26 102 14 114 -4 114C-22 114 -34 100 -34 80Z', DARK, 2.6) + f('M-26 78C-26 64 -14 56 0 57C-10 62 -16 70 -17 82Z', '#7C8E89')
+      + f('M24 60L36 56V108L24 104Z', '#7C8E89', 2.4) + f('M36 60H76V104H36Z', CREAM, 2.4) + p(wraps, '#5E8580', 2.6) + f('M74 53C82 54 85 66 85 82C85 98 82 110 74 111C70 104 69 60 74 53Z', STEEL, 2.4) + dot(90, 82, 6, DARK, 2);
+
+    // Line: from the spool or the wire arm, over the finger when it is held, through the ring, along the rod.
+    const start = open ? lip : roller;
+    let line = open ? `M${lip.map(n).join(' ')}` : `M${lip.map(n).join(' ')}L${start.map(n).join(' ')}`;
+    if (kind === 'held') line += `L${tip.map(n).join(' ')}`;
+    if (kind === 'fly') { const go = t * 9, w = (i) => 13 * Math.sin(go + i * 2.1); line += `C${n(96 + w(0))} ${n(40 + w(1))} ${n(100 + w(2))} ${n(70 + w(3))} ${n(116 + w(1) / 2)} ${n(46 + w(2))}S${n(140 + w(0) / 2)} ${n(30 + w(3) / 2)} ${ring.join(' ')}`; }
+    else if (kind === 'slack') line += `Q${n((start[0] + ring[0]) / 2)} ${n((start[1] + ring[1]) / 2 + sag)} ${ring.join(' ')}`;
+    else line += `L${ring.join(' ')}`;
+    line += 'L420 9';
+    const lineD = p(line, PAPER, 6.5) + p(line, GO, 3.2);
+
+    const nail = (bend[2] - 90) * Math.PI / 180, nb = bend[2] * Math.PI / 180, nx = bones[3][0] + 3.9 * Math.cos(nail) - 2 * Math.cos(nb), ny = bones[3][1] + 3.9 * Math.sin(nail) - 2 * Math.sin(nb);
+    const index = skin(bones, wide) + `<ellipse cx="${n(nx)}" cy="${n(ny)}" rx="5.5" ry="2.6" transform="rotate(${n(bend[2])} ${n(nx)} ${n(ny)})" fill="#F0CDB2" stroke="${SKIND}" stroke-width="1.2"/>`
+      + [1, 2].map((i) => { const m = ((bend[i - 1] + bend[i]) / 2 - 90) * Math.PI / 180, r = wide[i] / 2, [x, y] = bones[i]; return p(`M${n(x + r * 0.95 * Math.cos(m - 0.35))} ${n(y + r * 0.95 * Math.sin(m - 0.35))}L${n(x + r * 0.35 * Math.cos(m - 0.2))} ${n(y + r * 0.35 * Math.sin(m - 0.2))}`, SKIND, 2.2); }).join('');
+
+    // Left hand: comes from below, works behind the reel. It leans in from the angler's side and does not turn with the rod.
+    const grab = [50, 82 - 50 * arm];
+    const to = [mix(grab[0], knob[0], wind), mix(grab[1], knob[1], wind)], hx = mix(60, to[0], come), hy = mix(330, to[1], come);
+    const place = `<g transform="translate(${n(hx)} ${n(hy)}) rotate(${n(back + 24)})">`;
+    const other = come > 0.02 ? `${place}${pinchBack}</g>` : '', thumb = come > 0.02 ? `${place}${pinchThumb}</g>` : '', tipOver = come > 0.02 ? `${place}${pinchTip}</g>` : '';
+    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(-back)}) scale(${k})">${handle}${other}${thumb}${rod}${reel}${wireD}${wind > 0.5 ? '' : tipOver}${lineD}${handUnder()}${edge(bones, wide)}${handOver()}${index}${mark(tip, bones[3])}</g>`;
+  }
+
+  const ring = (x, y, r) => `<circle cx="${n(x)}" cy="${n(y)}" r="${r}" fill="none" stroke="${GO}" stroke-width="3.5" stroke-dasharray="7 7"/>`;
+  // Flag in the corner: orange means act now, dark means wait.
+  const flag = (text, now = true, x = 8, y = 10) => { const w = 28 + text.length * 12.4; return `<rect x="${x}" y="${y}" width="${n(w)}" height="40" rx="6" fill="${now ? GO : INK}"/><text x="${n(x + w / 2)}" y="${y + 27}" font-size="20" font-weight="700" text-anchor="middle" fill="#fff" font-family="sans-serif">${text}</text>`; };
+  const SAY = { go: { en: 'Let go!', ru: 'Отпускай!' }, wait: { en: 'Wait', ru: 'Жди' }, now: { en: 'Now!', ru: 'Сейчас!' }, sink: { en: 'Let it sink', ru: 'Пусть тонет' }, lift: { en: 'Lift', ru: 'Подними' }, slow: { en: 'Wind slowly', ru: 'Крути медленно' },
+    still: { en: 'Stop pulling', ru: 'Не тяни' }, loose: { en: 'Loose line', ru: 'Леска слабая' }, above: { en: 'From above', ru: 'Вид сверху' }, face: { en: 'Face away', ru: 'Лицо в сторону' }, aim: { en: 'Straight at it', ru: 'Прямо на зацеп' }, broke: { en: 'Line broke', ru: 'Порвалась' },
+    open: { en: 'Loosen it', ru: 'Распускай' }, cut: { en: 'Cut the line', ru: 'Режь леску' }, mouth: { en: 'Cut at the mouth', ru: 'Режь у рта' }, stop: { en: 'Stop winding', ru: 'Не крути' }, off: { en: 'Pull line off', ru: 'Стягивай леску' }, tight: { en: 'Keep it tight', ru: 'Мотай втугую' }, nowind: { en: 'Let it run', ru: 'Пусть бежит' }, close: { en: 'Close the wire arm', ru: 'Закрой дужку' }, stuck: { en: 'No luck?', ru: 'Не вышло?' }, land: { en: 'Cannot land it?', ru: 'Не вытащить?' }, back: { en: 'Into the water at once', ru: 'Сразу в воду' }, grab: { en: 'Grip the hook', ru: 'Возьми крючок' }, over: { en: 'Turn it over', ru: 'Переверни' }, wet: { en: 'Wet your hands', ru: 'Намочи руки' }, pull: { en: 'Hook out', ru: 'Вынь крючок' }, down: { en: 'Lower, do not throw', ru: 'Опусти, не бросай' }, lead: { en: 'Gently forward', ru: 'Веди вперёд' }, gone: { en: 'It swims off', ru: 'Уплыла' }, hands: { en: 'Hands off', ru: 'Не трогай' }, bite: { en: 'The bite', ru: 'Место укуса' }, wrap: { en: 'Wrap it tightly', ru: 'Мотай туго' }, stiff: { en: 'Must not bend', ru: 'Чтобы не гнулась' }, raise: { en: 'Lift slowly', ru: 'Поднимай' }, wind: { en: 'Lower and wind', ru: 'Опускай и крути' } };
+  const at = (x, y, k, body, r = 0) => `<g transform="translate(${n(x)} ${n(y)}) rotate(${n(r)}) scale(${k})">${body}</g>`;
+  const ripples = (x, y, k) => k > 0 && k < 1 ? `<g opacity="${n(1 - k)}">${p(`M${n(x - 8 - k * 18)} ${y}q${n(8 + k * 18)} -5 ${n(16 + k * 36)} 0`, CREAM, 2.4)}</g>` : '';
+
+  // Whole person, small, so that the turn of the rod makes sense. Feet at 340, rod tip returned.
+  const personRod = (back) => { const a = back * Math.PI / 180, hold = [70 + 9 * Math.cos(a), 310 - 13 * Math.sin(a)]; return { hold, end: [hold[0] + 46 * Math.cos(a), hold[1] - 38 * Math.sin(a)] }; };
+  const person = ({ hold, end }) => p('M61 322L56 340M66 322L73 340', INK, 7.5) + f('M54 298C58 292 70 292 73 299L74 324H54Z', SHIRT, 1.6) + dot(64, 285, 7, SKIN, 1.6) + f('M56.500 284C56 275 61 272 65 272C70 272 73 276 73 281L82 283C82 285 80 286 77 286L72 285Z', '#33413A', 1.4)
+    + p(`M${hold.map(n).join(' ')}L${end.map(n).join(' ')}`, BLANK, 2.8) + p(`M67 301L${hold.map(n).join(' ')}`, INK, 7.4) + p(`M67 301L${hold.map(n).join(' ')}`, SHIRT, 4.6);
+
+  // A cast. Both ways share hands and timing; they differ in the path of the rod and in how far the rig flies.
+  const RELEASE = 7.4, OFF = RELEASE + 0.16;
+  const SHORE = f('M118 338C190 335 280 339 360 336V360H100Z', SEA) + p('M176 350q10 3 20 0M236 346q9 3 18 0', CREAM, 2) + f('M0 336C40 331 90 332 128 340C140 346 146 354 150 360H0Z', SAND) + f('M128 340C140 346 146 354 150 360H140C136 352 130 346 120 341Z', SANDD);
+  const JETTY = f('M0 346C120 343 260 347 360 345V360H0Z', SEA) + p('M176 354q10 3 20 0M286 353q9 3 18 0', CREAM, 2) + p('M22 346V360M84 346V360', SANDD, 6) + f('M-4 339H98V346H-4Z', '#A07A52', 1.8);
+  const throwing = ({ steps, back: rodAt, x, y, splash: SPLASH, land, ground, hang, swing, far: reach }) => ({
+    end: 14.2, steps,
+    draw(t, lang) {
+      const back = rodAt(t), turns = t > 12.3 ? soft(t, 12.3, 13.9) * 2 : 0;
+      const arm = track([[0, 1], [3.1, 1], [3.6, -1], [11.5, -1], [12, 1], [99, 1]], t);
+      const bend = track([[0, REST], [0.55, REACH], [0.95, REACH], [1.5, HOOK], [RELEASE, HOOK], [RELEASE + 0.3, FREE], [8.8, FREE], [9.8, REST], [99, REST]], t);
+      const flying = t >= OFF && t < SPLASH, slack = t >= SPLASH && t < 12.6;
+      const come = t < 8 ? track([[0, 0], [2.4, 0], [3, 1], [3.7, 1], [4.4, 0], [99, 0]], t) : track([[0, 0], [10.9, 0], [11.4, 1], [99, 1]], t);
+      const near = closeup({
+        t, x: track(x, t), y: track(y, t), back, arm, turns, bend, slip: mix(0.45, 1.2, soft(t, RELEASE, OFF)), come, wind: soft(t, 12, 12.3),
+        line: t > 0.95 && t < OFF ? 'held' : flying ? 'fly' : slack ? 'slack' : 'tight', sag: 26 * (1 - soft(t, 12.1, 12.6)), open: t > 3.12 && t < 11.93, wireGo: (t > 2.5 && t < 4) || (t > 11 && t < 12.2),
+        mark: (tip, nail) => t > 1.4 && t < 2.3 ? ring(tip[0] + 6, tip[1] + 4, 30) : t >= RELEASE && t < 8.8 ? ring(...nail, 26) : '',
+      });
+      const rod = personRod(back), { end } = rod, away = (time) => { const e = personRod(rodAt(time)).end, a = swing(time); return [e[0] + hang * Math.sin(a), e[1] + hang * Math.cos(a)]; };
+      const fly = clamp((t - OFF) / (SPLASH - OFF)), from = away(OFF);
+      const lead = t < OFF ? away(t) : [mix(from[0], land[0], fly), mix(from[1], land[1], fly) - reach * Math.sin(Math.PI * fly) * (1 - fly * 0.3)];
+      const drop = t < OFF ? 0 : flying ? -10 : 16 * (1 - soft(t, 12.3, 13.6));
+      const thread = `M${end.map(n).join(' ')}Q${n((end[0] + lead[0]) / 2)} ${n((end[1] + lead[1]) / 2 + drop)} ${lead.map(n).join(' ')}`;
+      const far = f('M0 262H360V360H0Z', '#DCE8E2') + ground + person(rod) + p(thread, GO, 1.8)
+        + (t < SPLASH ? dot(...lead, 3.6, '#8B9793', 1.4) : ripples(...land, (t - SPLASH) / 1.6) + (t < SPLASH + 0.6 ? p(`M${land[0] - 6} ${land[1] - 4}l-5 -9M${land[0]} ${land[1] - 5}v-11M${land[0] + 6} ${land[1] - 4}l5 -9`, CREAM, 2.6) : ''))
+        + p('M0 262H360', INK, 2.6);
+      return f('M0 0H360V360H0Z', PAPER) + near + far + (t >= RELEASE && t < 8.8 ? flag(SAY.go[lang]) : '');
+    },
+  });
+
+  // `at` is the frame that shows the step best.
+  const HOLD = [
+    { from: 0, at: 1.8, en: 'Leave 15-30 cm of line between the rod tip and the top of the rig. Hook the line with your finger, pull it up to the rod and hold.', ru: 'Оставь 15-30 см лески от кончика удочки до верха снасти. Подцепи леску пальцем, подтяни к удочке и держи.' },
+    { from: 2.3, at: 3.75, en: 'With the other hand flip the wire arm over. The finger still holds the line.', ru: 'Другой рукой откинь дужку. Палец всё ещё держит леску.' },
+  ];
+  const CLOSE = { from: 11, at: 13.2, en: 'Flip the wire arm back and wind until the line is tight.', ru: 'Верни дужку на место и подмотай, пока леска не натянется.' };
+  const cast = throwing({
+    steps: [...HOLD,
+      { from: 4.5, at: 6.1, en: 'Look behind you: nobody there? Take the rod back over your shoulder.', ru: 'Оглянись: никого нет? Отведи удочку назад за плечо.' },
+      { from: 6.5, at: 7.72, en: 'Swing forward. Rod points up and forward: straighten the finger, let the line go.', ru: 'Махни вперёд. Удочка смотрит вперёд и вверх: выпрями палец, отпусти леску.' },
+      { from: 8.8, at: 9.6, en: 'The line runs off by itself. Lower the rod and wait for the splash.', ru: 'Леска сходит сама. Опусти удочку и жди всплеска.' }, CLOSE],
+    back: (t) => t < 6.5 ? track([[0, 22], [4.7, 22], [5.9, 122], [6.5, 122]], t) : t < RELEASE ? mix(122, 54, ((t - 6.5) / (RELEASE - 6.5)) ** 2) : track([[RELEASE, 54], [8.7, 44], [9.8, 20], [99, 20]], t),
+    x: [[0, 142], [4.7, 142], [5.9, 172], [6.5, 172], [RELEASE, 142], [99, 142]], y: [[0, 102], [4.7, 102], [5.9, 186], [6.5, 186], [RELEASE, 152], [8.7, 146], [9.8, 102], [99, 102]],
+    splash: 10.5, land: [326, 346], ground: SHORE, hang: 21, swing: (t) => -0.95 * soft(t, 6.5, 6.8), far: 30,
+  });
+  const lob = throwing({
+    steps: [...HOLD,
+      { from: 4.5, at: 5.8, en: 'Nobody close in front or beside you? Lower the rod tip. The rig swings back a little towards you.', ru: 'Рядом и впереди никого? Опусти кончик удочки. Снасть качнётся чуть назад, к тебе.' },
+      { from: 6.5, at: 7.72, en: 'Lift the rod smoothly forward. The rig swings away from you: straighten the finger, let the line go.', ru: 'Плавно подними удочку вперёд. Снасть качнулась от тебя: выпрями палец, отпусти леску.' },
+      { from: 8.8, at: 9.7, en: 'The rig lands 5-10 metres out. Let it sink.', ru: 'Снасть падает в 5-10 метрах. Дай ей утонуть.' }, CLOSE],
+    back: (t) => track([[0, 22], [4.7, 22], [5.6, -8], [6.5, -8], [RELEASE, 32], [8.4, 36], [9.8, 20], [99, 20]], t),
+    x: [[0, 142], [4.7, 142], [5.6, 132], [6.5, 132], [RELEASE, 142], [99, 142]], y: [[0, 102], [4.7, 102], [5.6, 84], [6.5, 84], [RELEASE, 122], [8.4, 124], [9.8, 102], [99, 102]],
+    splash: 9.3, land: [238, 351], ground: JETTY, hang: 21, swing: (t) => track([[0, 0], [4.9, 0], [6.4, -0.75], [6.6, -0.75], [7.6, 0.95], [99, 0.95]], t), far: 24,
+  });
+
+  // Squid. Above: what the hands do. Below: what the jig does at the same moment.
+  const JIG = f('M70 74C96 48 152 46 196 66C214 74 232 78 246 78L246 90C214 100 160 116 118 104C92 98 78 88 70 74Z', PALE, 6) + f('M96 60C130 48 170 54 206 71C170 72 128 74 96 60Z', '#B8613F') + f('M110 102L118 126C126 130 134 128 138 122L142 108Z', DARK, 5) + dot(98, 76, 8, '#F2C21F', 4) + p('M246 76V96M252 72L272 60M254 84H284M252 96L272 110', INK, 7);
+  const SQUID = (reach) => f('M302 92C270 30 176 26 132 72L134 112C178 156 268 152 302 92Z', PALE, 7) + f('M304 92C270 66 180 62 124 72V112C180 120 268 118 304 92Z', '#E9C2A8')
+    + [18, 11].map((w, i) => p(`M128 82C96 ${70 - reach} 60 ${80 - reach} 30 66M126 92C90 90 60 98 20 90M128 104C90 ${108 + reach} 60 ${112 + reach} 30 116`, i ? '#E9C2A8' : INK, w)).join('') + dot(138, 92, 12, CREAM, 6) + dot(136, 92, 5, INK, 0);
+  const squid = {
+    end: 18,
+    steps: [
+      { from: 0, at: 1.8, en: 'Keep the wire arm closed. Let the jig sink towards the weed.', ru: 'Дужка закрыта. Дай приманке утонуть, почти до травы.' },
+      { from: 3, at: 3.55, en: 'Lift the rod 2-3 times. The jig hops up.', ru: 'Подними удочку 2-3 раза. Приманка подпрыгивает.' },
+      { from: 5.4, at: 7, en: 'Wind in the loose line and stop for 5-10 seconds. The jig sinks slowly.', ru: 'Смотай провисшую леску и замри на 5-10 секунд. Приманка медленно тонет.' },
+      { from: 8.2, at: 11.6, en: 'Nothing? Lift and stop again. Squid grab the jig while it sinks.', ru: 'Пусто? Снова подними и замри. Кальмар хватает, пока приманка падает.' },
+      { from: 12.8, at: 15, en: 'Feels heavy, like weed? Do not jerk. Wind slowly and never stop.', ru: 'Стало тяжело, будто трава? Не дёргай. Крути медленно и не останавливайся.' },
+    ],
+    draw(t, lang) {
+      // Each lift: rod up fast, then down while the jig starts to fall.
+      const lifts = [3, 3.8, 4.6, 8.4, 9.2], up = lifts.reduce((a, s) => a + soft(t, s, s + 0.35) - soft(t, s + 0.4, s + 0.8), 0);
+      const pull = soft(t, 12.9, 13.6), reel = track([[0, 0], [5.6, 0], [6.4, 1], [10.2, 1], [11, 2], [99, 2]], t), turns = reel + (t > 13.6 ? (t - 13.6) / 4.4 * 2.5 : 0);
+      const help = soft(t, 5.2, 5.6) - soft(t, 6.4, 6.8) + soft(t, 9.8, 10.2) - soft(t, 11, 11.4);
+      const top = closeup({ t, x: 128, y: 82, k: 0.72, back: 8 + up * 24 + pull * 20, turns, come: Math.max(help, soft(t, 12.9, 13.5)), wind: 1, bend: REST, line: 'tight' });
+      const hop = lifts.reduce((a, s) => a + soft(t, s, s + 0.4), 0), wind = clamp((t - 13.6) / 4.4);
+      const jx = track([[0, 300], [3, 284], [99, 284]], t) - hop * 12 - wind * 96;
+      const jy = track([[0, 240], [3, 322], [4.6, 322], [5, 322], [8.2, 362], [8.4, 362], [9.6, 362], [12.6, 392], [99, 392]], t) - hop * 20 - wind * 40;
+      const nose = -14 - 26 * up + 20 * (soft(t, 5.2, 6) - soft(t, 8.2, 8.5) + soft(t, 9.9, 10.6) - soft(t, 12.4, 12.8)) * -1;
+      // The squid follows from the right and closes its arms on the spikes.
+      const near = soft(t, 9.8, 12.3), sq = [mix(400, jx + 34, near), mix(300, jy + 2, near)];
+      const line = `M104 206Q${n(mix(104, jx, 0.5))} ${n(mix(206, jy, 0.5) + 16 * (1 - up) * (1 - pull) * (1 - soft(t, 0, 0.2) * 0.3))} ${n(jx)} ${n(jy)}`;
+      const water = f('M0 205H360V360H0Z', '#DCE8E2') + f('M0 222C90 219 220 225 360 221V360H0Z', SEA) + p('M30 232q12 4 26 0M280 230q14 4 30 0', CREAM, 2) + f('M0 360C20 336 60 346 110 340S230 348 360 336V360Z', WEED) + f('M40 352C46 330 52 322 50 312C60 326 58 340 62 352ZM310 350C314 328 324 320 322 308C334 324 330 338 334 350ZM330 350C338 334 344 330 346 318C352 334 350 344 352 350Z', WEED)
+        + p(line, PAPER, 4) + p(line, GO, 2.2) + at(jx, jy, 0.24, `<g transform="translate(-66 -74)">${JIG}</g>`, nose) + (near > 0 ? at(sq[0], sq[1], 0.32, `<g transform="translate(-24 -92)">${SQUID(26 * (1 - soft(t, 11.8, 12.4)))}</g>`, nose * 0.4) : '') + p('M0 205H360', INK, 2.6);
+      const word = t < 3 || (t > 5.4 && t < 8.2) || (t > 10 && t < 12.8) ? ['sink', false] : t < 5.4 || t < 10 ? ['lift', true] : ['slow', true];
+      return f('M0 0H360V360H0Z', PAPER) + top + water + flag(SAY[word[0]][lang], word[1], 8, 312);
+    },
+  };
+
+  // Float. Above: the float. Below: the hands.
+  const FLOAT = f('M-6 0V-24C-6 -34 6 -34 6 -24V0Z', GO, 1.3) + f('M-5 0H5V14C4 20 -4 20 -5 14Z', CREAM, 1.3) + p('M0 -31V-38M0 19V26', INK, 1.6);
+  const float = {
+    end: 13.5,
+    steps: [
+      { from: 0, at: 1.4, en: 'The float stands upright and drifts with the bread. Watch it, rod in your hands.', ru: 'Поплавок стоит прямо и плывёт вместе с хлебом. Смотри на него, удочка в руках.' },
+      { from: 2.6, at: 3.7, en: 'It trembles: wait. The fish is only trying the bait.', ru: 'Дрожит: жди. Рыба только пробует.' },
+      { from: 5.8, at: 6.9, en: 'It goes under or slides away: now!', ru: 'Утонул или поехал в сторону: пора!' },
+      { from: 7.2, at: 8.2, en: 'Lift the rod smoothly. Do not jerk.', ru: 'Плавно подними удочку. Не дёргай.' },
+      { from: 8.8, at: 10.8, en: 'Keep winding, do not stop.', ru: 'Крути катушку без остановки.' },
+    ],
+    draw(t, lang) {
+      const shake = t > 2.6 && t < 5.4 ? Math.sin((t - 2.6) / 2.8 * Math.PI) : 0, down = soft(t, 5.8, 6.7), lift = soft(t, 7.2, 8.2), wind = clamp((t - 9) / 4.5);
+      const fx = 196 + 5 * Math.sin(t * 0.8) * (1 - down) + 34 * down - 26 * lift - 90 * wind, fy = 108 + 2 * Math.sin(t * 2) * (1 - down) + 5 * shake * Math.abs(Math.sin(t * 13)) + 66 * down - 24 * lift - 8 * wind;
+      const lean = 5 * shake * Math.sin(t * 17) + 24 * down - 40 * lift;
+      const hands = closeup({ t, x: 124, y: 262, k: 0.72, back: 10 + 32 * lift, turns: wind * 5, come: soft(t, 8.4, 8.95), wind: 1, line: lift > 0 || t > 7 ? 'tight' : 'slack', sag: 14 * (1 - down) });
+      const a = (lean - 90) * Math.PI / 180, top = [fx + 38 * 1.6 * Math.cos(a), fy + 38 * 1.6 * Math.sin(a)], taut = soft(t, 6.9, 7.6);
+      const line = `M-6 ${n(mix(66, 30, lift))}Q${n(top[0] / 2)} ${n(mix(98, (top[1] + mix(66, 30, lift)) / 2, taut))} ${top.map(n).join(' ')}`;
+      const crumbs = [[250, 116], [150, 122], [286, 128], [120, 112], [226, 130]].map(([x, y], i) => dot(x + 6 * Math.sin(t * 0.8 + i), y + 1.5 * Math.sin(t * 2 + i), 3, CREAM, 1.2)).join('');
+      // The part under water is seen through it: drawn first, then a thin sheet of water over it.
+      const scene = '<clipPath id="film-top"><path d="M0 0H360V180H0Z"/></clipPath><g clip-path="url(#film-top)">' + f('M0 0H360V180H0Z', '#DCE8E2') + f('M0 108C90 105 220 111 360 107V180H0Z', SEA) + p(line, GO, 2.6) + at(fx, fy, 1.6, FLOAT, lean) + `<path d="M0 108C90 105 220 111 360 107V180H0Z" fill="${SEA}" opacity=".45"/>` + crumbs
+        + (shake > 0.1 ? p(`M${n(fx - 26)} 78q-7 8 -2 16M${n(fx + 26)} 78q7 8 2 16`, INK, 3) + [0, 0.5].map((o) => ripples(n(fx), 110, (t * 1.2 + o) % 1)).join('') : '') + [0, 0.35].map((o) => ripples(228, 110, (t - 6.1 - o) / 1.1)).join('') + '</g>' + p('M0 180H360', INK, 2.6);
+      return f('M0 0H360V360H0Z', PAPER) + hands + scene + (t > 2.6 && t < 5.8 ? flag(SAY.wait[lang], false) : t >= 5.8 && t < 8.8 ? flag(SAY.now[lang]) : '');
+    },
+  };
+
+  // Bait lying still. Above: the rod tip. Below: the rig on the bottom. Carp and beach rig differ in rig and bite.
+  const HOOKD = 'M9 0H56C80 0 80 36 56 36C46 36 41 30 41 20L49 27', HOOKED = p('M8 0A8 8 0 1 1 8 -.1', INK, 7) + p(HOOKD, INK, 8) + p('M8 0A8 8 0 1 1 8 -.1', STEEL, 3.4) + p(HOOKD, STEEL, 4);
+  const FISH = (c) => f('M80 0L104 -16L98 0L105 17Z', c, 2) + f('M0 0C14 -22 54 -24 84 -3V4C54 24 14 20 0 0Z', c, 2) + p('M22 -14C28 -4 28 6 21 14', INK, 1.8) + dot(13, -4, 2.2, INK, 0);
+  const STAR = f('M0 -22L6 -8L21 -10L11 2L19 16L4 11L-5 23L-8 9L-23 7L-11 -2L-15 -16L-3 -9Z', '#8B9793', 2.4);
+  const lying = (kind) => {
+    const carp = kind === 'carp';
+    return {
+      end: 13,
+      steps: [
+        { from: 0, at: 2.2, en: 'After the cast wind until the line is just tight.', ru: 'После заброса подмотай, чтобы леска только натянулась.' },
+        carp ? { from: 3, at: 3.8, en: 'Keep the rod still, a hand always on it. The bait lies on the bottom.', ru: 'Удочку не двигай, рука всё время на ней. Наживка лежит на дне.' } : { from: 3, at: 4.4, en: 'Keep the rod still in your hands. The sinker holds the rig: do not drag it.', ru: 'Держи удочку в руках неподвижно. Грузило держит снасть, не тащи её.' },
+        ...(carp ? [{ from: 4.6, at: 5.25, en: 'The tip nods and stops: wait. The carp is only trying the bait.', ru: 'Кончик кивает и замирает: жди. Карп только пробует.' }, { from: 7.6, at: 8.6, en: 'The tip bends and stays bent, or line runs out: now!', ru: 'Кончик согнулся и не выпрямляется или леска пошла: пора!' }, { from: 9.4, at: 11, en: 'Lift the rod gently and wind.', ru: 'Мягко подними удочку и крути катушку.' }]
+          : [{ from: 6.4, at: 7.3, en: 'Quick sharp taps: now!', ru: 'Быстрые резкие удары: пора!' }, { from: 8.6, at: 10.4, en: 'One small quick lift, then wind.', ru: 'Коротко подними кончик и крути катушку.' }]),
+      ],
+      draw(t, lang) {
+        const tight = soft(t, 0.4, 2.4), nod = carp ? [4.8, 5.1, 6.2].reduce((a, s) => a + soft(t, s, s + 0.15) - soft(t, s + 0.15, s + 0.45), 0) : t > 6.4 && t < 8.6 ? Math.max(0, Math.sin((t - 6.4) * 15)) * 0.8 : 0;
+        const took = carp ? soft(t, 7.6, 8.5) : soft(t, 8.6, 8.9), lift = carp ? soft(t, 9.4, 10.6) : soft(t, 8.6, 9), wind = clamp((t - (carp ? 10.6 : 9.4)) / 2.6);
+        // The rod is stiff at the butt and bends more and more towards the tip.
+        const bow = 0.12 * tight + 0.34 * nod + (carp ? 1.0 : 0.6) * took + 0.06 * took * Math.sin(t * 7), a0 = 0.5 + 0.3 * lift, N = 24, pts = [[-10, 172]];
+        for (let i = 1; i <= N; i++) { const s = i / N, a = a0 - bow * s * s; const [x, y] = pts[i - 1]; pts.push([x + 11.4 * Math.cos(a), y - 11.4 * Math.sin(a)]); }
+        const side = (d) => pts.map(([x, y], i) => { const w = mix(7, 1.8, i / N) * d, [u, v] = pts[Math.min(N, i + 1)], [q, r] = pts[Math.max(0, i - 1)], l = Math.hypot(u - q, v - r); return `${n(x + (v - r) / l * w)} ${n(y - (u - q) / l * w)}`; });
+        const rod = f(`M${side(1).join('L')}L${side(-1).reverse().join('L')}Z`, BLANK, 1.8), tip = pts[N], rings = [8, 14, 19, N].map((i) => [pts[i][0] + 2, pts[i][1] + mix(15, 6, i / N)]);
+        const guides = rings.map(([x, y], i) => p(`M${pts[[8, 14, 19, N][i]].map(n).join(' ')}L${n(x)} ${n(y)}`, INK, 2.6) + `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${4 - i * 0.5}" ry="${6 - i}" fill="none" stroke="${INK}" stroke-width="4"/><ellipse cx="${n(x)}" cy="${n(y)}" rx="${4 - i * 0.5}" ry="${6 - i}" fill="none" stroke="${STEEL}" stroke-width="1.8"/>`).join('');
+        const out = rings[3], leave = [380, 176], slack = 40 * (1 - tight);
+        const over = `M-10 196L${rings.map((r) => r.map(n).join(' ')).join('L')}Q${n((out[0] + leave[0]) / 2)} ${n((out[1] + leave[1]) / 2 + slack)} ${leave.map(n).join(' ')}`;
+        const mark = (nod > 0.05 || took > 0.05) && lift < 0.2 ? ring(tip[0] + 2, tip[1] + 6, 26) : '';
+        const top = f('M0 0H360V204H0Z', '#EAF0EA') + p(over, GO, 2.6) + rod + guides + mark;
+
+        // Under water. Far from the rod: the line leaves the upper picture on the right and comes into this one from the left.
+        const sink = [carp ? 150 : 176, carp ? 328 : 320], pulled = 60 * wind, floor = carp ? '#A8925E' : SAND, wet = carp ? '#A8B08A' : SEA;
+        const eat = carp ? soft(t, 3.6, 4.8) : soft(t, 5.2, 6.4), run = carp ? 12 * took * (1 - lift) : 0;
+        let rig, fish, mouth;
+        if (carp) {
+          mouth = [262 + run - pulled, 332 - 14 * lift - 24 * wind];
+          const eye = [218 + run - pulled, 331 - 8 * lift - 20 * wind], ball = [sink[0] - pulled * 0.6, sink[1] - 14 * wind], sw = [186 + run - pulled, 330 - 6 * lift - 18 * wind];
+          rig = p(`M-6 214Q${n(72 + 10 * (1 - tight))} ${n(271 + 50 * (1 - tight))} ${ball.map(n).join(' ')}L${sw.map(n).join(' ')}`, GO, 2.6) + p(`M${sw.map(n).join(' ')}Q${n((sw[0] + eye[0]) / 2)} ${n(sw[1] + 5 * (1 - took))} ${eye.map(n).join(' ')}`, INK, 2) + dot(...ball, 10, '#8B9793', 2.2) + p(`M${n(sw[0] - 7)} ${n(sw[1])}h14`, INK, 7) + p(`M${n(sw[0] - 7)} ${n(sw[1])}h14`, STEEL, 3.4) + at(...eye, 0.5, HOOKED, 0) + dot(mouth[0] - 16, mouth[1] + 12, 6.5, '#F1E2BD', 1.8);
+          fish = [mix(390, mouth[0] - 14, eat) + 5 * (1 - nod) * eat * (1 - took), mix(300, mouth[1] + 8, eat)];
+        } else {
+          const s = [sink[0] - pulled, sink[1] + 6 - 12 * lift - 18 * wind], top = [s[0] - 24, s[1] - 72], on = (k) => [mix(s[0], top[0], k), mix(s[1], top[1], k)], h1 = on(0.3), h2 = on(0.88), sway = 2 * Math.sin(t * 1.6);
+          const snood = ([x, y]) => p(`M${n(x)} ${n(y)}q16 ${n(-2 + sway)} 30 ${n(4 + sway)}`, INK, 1.8) + at(x + 33, y + 5 + sway, 0.34, HOOKED, 8) + dot(x + 47, y + 18 + sway, 5.5, PALE, 1.8);
+          rig = p(`M-6 214Q${n(mix(60, (top[0] - 6) / 2, tight))} ${n(mix(300, (214 + top[1]) / 2 + 2, tight))} ${top.map(n).join(' ')}`, GO, 2.6) + p(`M${top.map(n).join(' ')}L${s.map(n).join(' ')}`, INK, 2.6) + dot(...top, 4, STEEL, 1.8) + snood(h1) + snood(h2) + at(...s, 0.7, STAR, 0);
+          fish = [mix(390, h1[0] + 46, eat) - 5 * nod, mix(270, h1[1] + 17 + sway, eat)];
+        }
+        const water = f('M0 204H360V360H0Z', wet) + p('M36 218q12 4 26 0M250 216q14 4 30 0', CREAM, 2) + f(carp ? 'M0 342C80 336 220 344 360 338V360H0Z' : 'M0 338C80 332 180 340 360 334V360H0Z', floor) + (carp ? f('M318 342C322 316 330 300 326 284C338 304 334 326 338 342ZM336 342C342 322 350 312 350 298C358 314 354 330 356 342Z', '#5F6E36') : '')
+          + rig + (eat > 0 ? at(fish[0], fish[1], carp ? 0.86 : 0.62, FISH(carp ? '#B98A3E' : '#C9CDB4'), carp ? 12 * took - 6 : 0) : '') + p('M0 204H360', INK, 2.6);
+        const now = carp ? t >= 7.6 : t >= 6.4, wait = carp && t >= 4.6 && t < 7.6;
+        return top + water + (now && t < (carp ? 9.4 : 8.6) ? flag(SAY.now[lang]) : wait ? flag(SAY.wait[lang], false) : '');
+      },
+    };
+  };
+
+  // Snag: the hook holds on to a rock. From the side; the second step is seen from above, because he walks sideways.
+  // `deck`: jetty or causeway, where nobody may step back with the face turned away. `squid`: a jig instead of hook and sinker.
+  const EDGE = 150, STUCK = [300, 258], STONE = '#7C8E89';
+  const ROCK = f('M296 288C290 262 304 244 324 246C346 246 356 266 354 290Z', STONE, 2.4) + p('M318 255q8 -5 16 -2M338 264q6 4 8 10', DARK, 2);
+  const ROCK2 = f('M304 290C304 276 314 269 326 271C338 270 344 280 343 291Z', '#93A29D', 2.4);
+  // Man from the side, feet at 0,0. stride swings the legs, away turns the face to the back.
+  const man = ({ stride = 0, away = false, hold }) => p(`M-3 -26L${n(-10 + stride)} -2h5M3 -26L${n(10 - stride)} -2h5`, INK, 10) + p(`M6 -56L${n(hold[0] + 7)} ${n(hold[1] + 9)}`, INK, 10) + p(`M6 -56L${n(hold[0] + 7)} ${n(hold[1] + 9)}`, SHIRTD, 6) + dot(hold[0] + 7, hold[1] + 9, 4.5, SKIN, 2)
+    + f('M-15 -64C-9 -73 9 -73 14 -62L15 -24H-15Z', SHIRT, 2.2)
+    + `<g transform="scale(${away ? -1 : 1} 1)">${dot(0, -83, 10.5, SKIN, 2.2)}${dot(6, -82, 1.3, INK, 0)}${f('M-12 -84C-12 -97 -5 -102 2 -102C9 -102 13 -96 13 -89L27 -86C27 -83 24 -81 19 -82L12 -83Z', '#33413A', 2)}</g>`
+    + (away ? p('M22 -106C14 -122 -14 -122 -22 -107M-22 -107L-24 -118M-22 -107L-12 -111', GO, 4) : '')
+    + p(`M-5 -58L6 -44L${hold.map(n).join(' ')}`, INK, 11) + p(`M-5 -58L6 -44L${hold.map(n).join(' ')}`, SHIRT, 7) + dot(...hold, 5, SKIN, 2);
+  const snagged = (deck, squid) => ({
+    end: 18,
+    steps: [
+      { from: 0, at: 2.9, en: 'A fish tugs, a snag does not. Do not yank. Lower the rod so that the line hangs loose, gently shake the tip for 10 seconds, wind a little.', ru: 'Рыба дёргает, зацеп нет. Не рви. Опусти удочку, чтобы леска провисла, 10 секунд легонько потряси кончиком, подмотай.' },
+      deck ? { from: 4.5, at: 6.9, en: 'Still stuck? Walk 5-10 steps to the side and pull softly. Then try the other side. Do not lean over the edge or climb down.', ru: 'Держит? Отойди на 5-10 шагов в сторону и мягко потяни. Потом с другой стороны. За край не наклоняйся и вниз не спускайся.' }
+        : { from: 4.5, at: 6.9, en: 'Still stuck? Walk 5-10 steps along the bank and pull softly from there. Then try the other side. Do not go into the water.', ru: 'Держит? Пройди 5-10 шагов вдоль берега и мягко потяни оттуда. Потом с другой стороны. В воду не заходи.' },
+      deck ? { from: 10, at: 10.5, en: 'Look round: nobody near you or in the water? Stand firm, away from the edge. Point the rod straight at the snag and wind tight. Do not wrap the line round your hand.', ru: 'Оглянись: рядом и в воде никого? Встань устойчиво, не у края. Направь удочку прямо на зацеп и подмотай втугую. На руку леску не наматывай.' }
+        : { from: 10, at: 10.5, en: 'Look round: nobody near you or in the water, clear ground behind you? Point the rod straight at the snag. Do not wrap the line round your hand.', ru: 'Оглянись: рядом и в воде никого, сзади не споткнёшься? Направь удочку прямо на зацеп. На руку леску не наматывай.' },
+      deck ? { from: 11.4, at: 13.6, en: `Turn your face away: ${squid ? 'the jig' : 'hook and sinker'} can fly back at you. Do not step back. Pull the rod straight towards you. Holds? Wind tight and pull again.`, ru: `Отверни лицо: ${squid ? 'кальмарница может' : 'крючок и грузило могут'} отлететь в тебя. Назад не шагай. Тяни удочку прямо на себя. Держит? Подмотай втугую и тяни ещё.` }
+        : { from: 11.4, at: 13.2, en: `Turn your face away: ${squid ? 'the jig' : 'hook and sinker'} can fly back at you. Step back slowly until it comes free or the line breaks.`, ru: `Отверни лицо: ${squid ? 'кальмарница может' : 'крючок и грузило могут'} отлететь в тебя. Медленно отходи назад, пока не отцепится или леска не порвётся.` },
+      squid ? { from: 14.5, at: 15, en: 'Wind in. Broken? Tie on a new jig. Came free? Spikes bent: change the jig. Line rough near it: cut that bit off and tie again. Take all loose line home.', ru: 'Смотай леску. Порвалась? Привяжи новую кальмарницу. Отцепилось? Шипы погнуты: смени её. Леска рядом шершавая: отрежь этот кусок и перевяжи. Обрывки забери с собой.' }
+        : { from: 14.5, at: 15, en: `Wind in. Broken? Tie on a new rig. Came free? Hook bent or line rough near it: cut that off and tie again. Take all loose line home.`, ru: `Смотай леску. Порвалась? Привяжи новую снасть. Отцепилось? Крючок погнут или леска рядом шершавая: отрежь и перевяжи. Обрывки забери с собой.` },
+    ],
+    draw(t, lang) {
+      if (t >= 4.5 && t < 10) {
+        // From above: water on top, bank or deck below.
+        const x = track([[4.5, 200], [5, 200], [6.3, 305], [7.4, 305], [9, 80], [99, 80]], t), walk = (t > 5 && t < 6.3) || (t > 7.4 && t < 9), pull = soft(t, 6.4, 6.8) - soft(t, 7.1, 7.4) + soft(t, 9.1, 9.5);
+        const y = 286, hook = [226, 84], l = Math.hypot(hook[0] - x, hook[1] - y), turn = Math.atan2(hook[0] - x, y - hook[1]) * 180 / Math.PI, ux = (hook[0] - x) / l, uy = (hook[1] - y) / l;
+        const reach = 92 - 12 * pull, along = (d, c) => [x + ux * d - uy * c, y + uy * d + ux * c], tip = along(reach, 8), butt = along(16 - 12 * pull, 8), sway = walk ? 4 * Math.sin(t * 11) : 0;
+        const body = p(`M-9 ${n(8 + sway)}V-10M9 ${n(8 - sway)}V-10`, INK, 9) + p('M-19 2L-14 -16L5 -27M19 2L18 -10L8 -17', INK, 11) + p('M-19 2L-14 -16L5 -27M19 2L18 -10L8 -17', SHIRT, 7) + `<ellipse cx="0" cy="2" rx="24" ry="11" fill="${SHIRT}" stroke="${INK}" stroke-width="2.4"/>` + f('M-9 -6C-9 -21 9 -21 9 -6Z', '#33413A', 2) + dot(0, 0, 11, '#33413A', 2.2);
+        const right = t < 7.4, sign = right ? 1 : -1, go = p(`M${200 - sign * 44} 340H${200 + sign * 44}l${-sign * 11} -9m${sign * 11} 9l${-sign * 11} 9`, GO, 5);
+        const land = deck ? f('M0 246H360V360H0Z', '#A07A52') + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => p(`M${15 + i * 30} 246V360`, '#8A6642', 2)).join('') + p('M0 246H360', INK, 5) : f('M0 244C80 234 250 252 360 240V360H0Z', SAND) + p('M0 244C80 234 250 252 360 240', CREAM, 5);
+        return f('M0 0H360V360H0Z', SEA) + p('M40 90q14 5 30 0M296 138q14 5 30 0M60 176q12 4 26 0M290 40q12 4 26 0', CREAM, 2) + land
+          + go + at(46, 10, 1, f('M150 72C146 48 170 34 196 42C218 48 220 74 206 86C188 98 158 94 150 72Z', STONE, 2.4)) + ring(...hook, 24)
+          + p(`M${tip.map(n).join(' ')}L${hook.join(' ')}`, GO, 2.6) + dot(...hook, 4, INK, 0) + at(x, y, 1.15, body, turn) + p(`M${butt.map(n).join(' ')}L${tip.map(n).join(' ')}`, BLANK, 5) + dot(...along(33 - 6 * pull, 7), 4.5, SKIN, 2) + dot(...along(21 - 6 * pull, 8), 4.5, SKIN, 2) + flag(SAY.above[lang], false);
+      }
+      const back = t >= 10, broke = 14.5, haul = track([[0, 0], [11.6, 0], [14.3, 1], [99, 1]], t), px = deck ? 100 : 104 - 44 * haul, moving = !deck && t > 11.6 && t < 14.3, off = t >= broke, away = t >= 11.4 && !off;
+      const hold = [24 - (deck && !off ? 16 * haul : 0), -50], grip = [px + hold[0], EDGE + hold[1]];
+      const loose = soft(t, 1, 1.8), shake = loose * (t > 2 && t < 4.1 ? Math.sin(t * 13) : 0);
+      // With loose line, or none, the sinker lies on the bottom.
+      const fall = back ? (off ? soft(t, broke, 15.1) : 0) : loose, tilt = mix(28, -14, fall), lead = squid ? [STUCK[0] + 6 - 48 * Math.cos(tilt * Math.PI / 180), STUCK[1] + 6 - 48 * Math.sin(tilt * Math.PI / 180)] : [STUCK[0] - 18, STUCK[1] - 11 + 32 * fall], eye = lead;
+      const aim = -Math.atan2(eye[1] - grip[1], eye[0] - grip[0]);
+      // Angle of the rod, how much the tip gives way to the line, and the slack.
+      const lean = back ? mix(off ? mix(aim, 0.6, soft(t, broke, 15)) : aim, 0.3, soft(t, 15.4, 16)) : mix(0.95, 0.35, loose) + 0.05 * shake, bow = back ? 0 : 0.95 * (1 - loose) - 0.12 * shake;
+      const { tip, body: rod } = stick(grip, lean, bow);
+      // After the break the free end springs back and is wound in.
+      const gone = soft(t, broke + 0.1, broke + 0.9), wound = soft(t, 15.8, 17.4), end = off ? [mix(mix(eye[0], 236, gone), tip[0] + 2, wound), mix(mix(eye[1], 206, gone), tip[1] + 20, wound)] : eye;
+      const sag = back ? (off ? 34 * gone * (1 - wound) : 0) : 46 * loose + 4 * shake, line = `M${tip.map(n).join(' ')}Q${n((tip[0] + end[0]) / 2)} ${n((tip[1] + end[1]) / 2 + sag)} ${end.map(n).join(' ')}`;
+      const lost = squid ? at(...lead, 0.24, `<g transform="translate(-70 -78)">${JIG}</g>`, tilt) : p(`M${STUCK.join(' ')}L${lead.map(n).join(' ')}`, INK, 2) + at(...STUCK, 0.42, HOOKED, 26) + dot(...lead, 7, '#8B9793', 2);
+      const wet = deck ? 'M0 168C200 165 290 171 360 167V300H0Z' : 'M120 168C200 165 290 171 360 167V300H120Z';
+      const land = deck ? f('M0 284C90 278 240 292 360 286V360H0Z', SAND, 2.2) + [24, 126].map((x) => f(`M${x - 6} 156H${x + 6}V290H${x - 6}Z`, '#8A6642', 2)).join('') + f(`M-4 ${EDGE}H144V${EDGE + 11}H-4Z`, '#A07A52', 2.4)
+        : f(`M0 ${EDGE}H138C146 176 158 232 186 270C240 288 300 282 360 288V360H0Z`, SAND, 2.2) + f('M138 150C146 176 158 232 186 270C240 288 300 282 360 288V304C300 298 230 304 176 284C146 244 134 190 124 151Z', SANDD);
+      const stride = moving ? 9 * Math.sin(t * 7) : 0, tug = deck && t > 11.6 && t < 14.3;
+      const arrow = moving ? p(`M${n(px - 22)} ${EDGE - 14}h-30l10 -8m-10 8l10 8`, GO, 4.5) : tug ? at(grip[0], grip[1], 1, p('M66 -15H28l10 -8m-10 8l10 8', GO, 4.5), -lean * 180 / Math.PI) : '';
+      const snap = off && t < 15.4 ? at(eye[0] - 5, STUCK[1] - 14, 1, p('M-6 -16L-10 -28M-18 -8L-30 -14M-18 6L-29 11M6 -16L10 -27', GO, 4)) : '';
+      const word = !back ? (t < 1 ? ['still', true] : ['loose', false]) : t < 11.4 ? ['aim', false] : !off ? ['face', true] : t < 15.8 ? ['broke', false] : null;
+      return f('M0 0H360V360H0Z', '#DCE8E2') + f(wet, SEA) + p('M178 180q12 4 26 0M286 184q12 4 26 0', CREAM, 2) + land + ROCK + lost + ROCK2 + p(line, PAPER, 4.5) + p(line, GO, 2.4) + snap + (!back && t > 0.2 ? ring(STUCK[0] + 6, STUCK[1] + 4, 34) : '') + rod + at(px, EDGE, 1, man({ stride, away, hold })) + arrow + (word ? flag(SAY[word[0]][lang], word[1], 8, 312) : '');
+    },
+  });
+
+  // Rod as a bent stick: butt behind the hand, `lean` its angle at the hand, `bow` how far the tip gives way.
+  const stick = (grip, lean, bow) => {
+    const pts = [[grip[0] - 16 * Math.cos(lean), grip[1] + 16 * Math.sin(lean)], grip];
+    for (let i = 1; i <= 14; i++) { const a = lean - bow * (i / 14) ** 2, [x, y] = pts[i]; pts.push([x + 6.6 * Math.cos(a), y - 6.6 * Math.sin(a)]); }
+    const side = (d) => pts.map(([x, y], i) => { const [u, v] = pts[Math.min(15, i + 1)], [q, r] = pts[Math.max(0, i - 1)], l = Math.hypot(u - q, v - r), w = mix(3.4, 1, i / 15) * d; return `${n(x + (v - r) / l * w)} ${n(y - (u - q) / l * w)}`; });
+    return { tip: pts[15], body: dot(grip[0] + 9 * Math.cos(lean) + 7 * Math.sin(lean), grip[1] - 9 * Math.sin(lean) + 7 * Math.cos(lean), 6, STEEL, 2.2) + f(`M${side(1).join('L')}L${side(-1).reverse().join('L')}Z`, BLANK, 1.2) };
+  };
+  // Scissors, blades meet at 0,0 and point to the right; shut from 0 to 1.
+  const scissors = (x, y, k, shut, r = 0) => { const o = 13 * (1 - 0.8 * shut), half = (s) => f(`M-34 0L32 ${n(o * s)}L-32 ${5 * s}Z`, STEEL, 2) + p(`M-30 0L-64 ${n(-o * 1.2 * s)}`, INK, 8) + p(`M-30 0L-64 ${n(-o * 1.2 * s)}`, STEEL, 4) + `<circle cx="-75" cy="${n(-o * 1.2 * s - 7 * s)}" r="10" fill="none" stroke="${INK}" stroke-width="5"/>`; return at(x, y, k, half(1) + half(-1) + dot(-31, 0, 3.4, INK, 0), r); };
+  const cross = (x, y, r = 14) => p(`M${x - r} ${y - r}L${x + r} ${y + r}M${x + r} ${y - r}L${x - r} ${y + r}`, PAPER, 11) + p(`M${x - r} ${y - r}L${x + r} ${y + r}M${x + r} ${y - r}L${x - r} ${y + r}`, GO, 6);
+
+  // Tangled line: a coil whose loops can be opened wide and then drawn out straight.
+  const tangle = {
+    end: 14,
+    steps: [
+      { from: 0, at: 1.6, en: 'Do not pull: the knot only gets tighter. First cut off the hook or the jig and put it away, or it will be in your finger.', ru: 'Не тяни: узел затянется ещё сильнее. Сначала отрежь крючок или кальмарницу и убери, иначе окажется в пальце.' },
+      { from: 3.5, at: 5.9, en: 'Pull the loops apart from the middle, a little at a time, so that the tangle gets big and loose. Then lead the free end back out through the loops. Undone? Tie the hook on again.', ru: 'Понемногу растягивай петли от середины, чтобы клубок стал большим и рыхлым. Потом выведи свободный конец обратно через петли. Распуталось? Привяжи крючок заново.' },
+      { from: 9, at: 11.2, en: 'Five minutes and no luck? Cut the line above the tangle and tie the rig on again. Take the tangle home: birds get caught in it.', ru: 'Пять минут, и никак? Обрежь леску выше клубка и привяжи снасть заново. Клубок забери с собой: в нём запутываются птицы.' },
+    ],
+    draw(t, lang) {
+      const wide = t < 9 ? soft(t, 3.7, 5.6) : 0, free = t < 9 ? soft(t, 6.4, 8.4) : 0, cut = soft(t, 10.3, 10.8), drop = t >= 9 ? clamp((t - 10.8) / 2) ** 2 * 210 : 0, shake = t < 3 ? 2 * Math.sin(t * 9) : 0;
+      const size = mix(38, 92, wide) * (1 - free), span = mix(62, 190, Math.max(wide * 0.6, free)), P = [];
+      for (let i = 0; i <= 150; i++) { const s = i / 150, env = Math.sin(Math.PI * s) ** 0.5, a = 2 * Math.PI * 5 * s; P.push([180 + (s - 0.5) * span * 1.2 + size * env * Math.sin(a) * (0.8 + 0.2 * Math.sin(a * 0.37)), 176 + (s - 0.5) * 24 + size * env * Math.cos(a * 1.19 + 0.6) * 0.86 + drop]); }
+      const path = (a, b) => `M${P.slice(a, b).map((q) => q.map(n).join(' ')).join('L')}`, first = P[0], last = P[150], hook = [last[0] + mix(58, 14, Math.max(wide * 0.7, free)), last[1] + mix(42, 54, wide)];
+      const cutAt = [76, 122], lead = t >= 9 && cut > 0.95 ? `M-10 84L${cutAt.join(' ')}M${cutAt[0] + 8} ${n(cutAt[1] + 6 + drop)}L${first.map(n).join(' ')}` : `M-10 ${n(84 + shake)}L${first.map(n).join(' ')}`;
+      // Drawn in short pieces, so that later strands pass over earlier ones.
+      const coil = Array.from({ length: 15 }, (_, i) => path(i * 10, Math.min(151, i * 10 + 12))).map((d) => (free > 0.4 ? '' : p(d, PAPER, 8.5)) + p(d, GO, 4)).join('');
+      const pull = t < 1.7 ? p('M84 88L22 58l16 -2m-16 2l9 13M262 288L324 316l-16 3m16 -3l-9 -13', INK, 5) + cross(56, 75, 11) + cross(290, 301, 11) : '';
+      // Fingers draw the lowest loop out.
+      const low = P.reduce((a, b) => (b[1] > a[1] ? b : a)), pinch = t > 3.6 && t < 6.6 ? at(low[0], low[1] + 230 * (1 - soft(t, 3.6, 4) + soft(t, 5.9, 6.5)), 0.8, pinchBack + pinchThumb + pinchTip, 24) : '';
+      return f('M0 0H360V360H0Z', PAPER) + p(lead, GO, 4) + p(`M${last.map(n).join(' ')}L${(t < 2.5 ? hook : [last[0] + 24, last[1] + 18]).map(n).join(' ')}`, GO, 4) + coil + (t < 3.5 ? at(hook[0] + 90 * clamp((t - 2.7) * 1.6), hook[1] + 70 * clamp((t - 2.7) * 1.6), 0.8, HOOKED, 24) + (t > 1.7 ? scissors(last[0] + 34, last[1] + 26 - 60 * (1 - soft(t, 1.7, 2.2)), 0.8, soft(t, 2.3, 2.6), 100) : '') : '') + pull + pinch
+        + (t >= 9.3 ? scissors(cutAt[0] + 2, cutAt[1] + 2 - 70 * (1 - soft(t, 9.3, 10.1)), 1, cut, 90) : '') + (t < 3.5 ? flag(SAY[t < 1.7 ? 'still' : 'cut'][lang], true, 8, 312) : t < 9 ? flag(SAY.open[lang], false, 8, 312) : flag(SAY[t < 10 ? 'stuck' : 'cut'][lang], true, 8, 312));
+    },
+  };
+
+  // Loops on the spool. The hands are those of the casts.
+  const loops = {
+    end: 16,
+    steps: [
+      { from: 0, at: 2.4, en: 'Loops stick out of the reel? Stop winding: every turn buries them deeper.', ru: 'Из катушки торчат петли? Не крути: с каждым оборотом они зарываются глубже.' },
+      { from: 3.6, at: 7.3, en: 'Flip the wire arm over. Pull line off the reel by hand until all the loops have come out. Lay it on clean ground, not on sand.', ru: 'Откинь дужку. Рукой стягивай леску с катушки, пока не выйдут все петли. Клади её на чистое место, не на песок.' },
+      { from: 9.4, at: 13.4, en: 'Close the wire arm by hand. Press the line lightly with your finger so that it is tight, and wind it all back. After every cast close the arm by hand and wind tight.', ru: 'Закрой дужку рукой. Прижми леску пальцем, чтобы шла втугую, и смотай всё обратно. После каждого заброса закрывай дужку рукой и мотай втугую.' },
+    ],
+    draw(t, lang) {
+      const arm = track([[0, 1], [4.7, 1], [5.2, -1], [10.2, -1], [10.7, 1], [99, 1]], t), come = track([[0, 0], [3.9, 0], [4.5, 1], [5.3, 1], [5.31, 0], [9.39, 0], [9.4, 1], [99, 1]], t);
+      const mess = 1 - soft(t, 6.2, 8.8), loose = t > 5.2 && t < 11.4 ? 1 - soft(t, 10.9, 11.4) : 0, turns = t > 11.4 ? (t - 11.4) * 0.75 : 0, held = t > 10.9;
+      // Curls between the spool and its lip; each has its own size, so that they read as a mess.
+      const curls = [['M40 62C20 40 52 22 64 40C74 56 48 58 52 34C56 10 92 24 78 46C74 54 70 58 66 62', 0], ['M50 104C30 128 62 142 70 122C76 106 50 108 60 132C70 152 104 128 76 104', 0.3], ['M58 62C84 34 108 52 96 70C88 84 74 66 90 56', 0.6]].map(([d, late]) => { const k = 1 - soft(t, 6.2 + late, 8.2 + late); return k > 0.02 ? `<g transform="translate(58 82) scale(${n(k * 10) / 10 || 0.1}) translate(-58 -82)">${p(d, PAPER, 6.5)}${p(d, GO, 3.2)}</g>` : ''; }).join('');
+      const heap = clamp((t - 6.2) / 2.6) * (1 - soft(t, 11.4, 15.4));
+      const pile = heap > 0.02 ? at(300, 294, 1, p('M-6 -4C-40 -30 -70 0 -30 6C20 14 60 -8 24 -22C-10 -34 -44 -10 -8 4C30 18 78 0 50 -16C26 -28 0 -14 14 2C24 12 60 12 74 2', GO, 3, `pathLength="1" stroke-dasharray="${n(heap * 100) / 100} 1.1"`)) : '';
+      const LIP = [206, 188], HOLD = [170, 276], pulls = [6.1, 7, 7.9], work = t > 5.3 && t < 9.4;
+      // The left hand leaves the wire arm, draws line off three times and comes back.
+      const far = pulls.reduce((a, q) => a + soft(t, q, q + 0.55) - soft(t, q + 0.6, q + 0.88), 0), near = soft(t, 5.3, 6) - soft(t, 8.8, 9.35), hand = [mix(HOLD[0], LIP[0], near) + 56 * far, mix(HOLD[1], LIP[1], near) + 30 * far];
+      const drawn = work && t > 6 && t < 8.8, down = `C${n(hand[0] + 40)} ${n(hand[1] + 10)} 312 230 306 288`;
+      const hang = t > 5.4 && t < 10.9 ? p(drawn ? `M${LIP.join(' ')}L${hand.map(n).join(' ')}${down}` : `M${LIP.join(' ')}C250 200 312 230 306 288`, GO, 3.4) : '';
+      const drawer = work ? at(...hand, 1.2, pinchBack, 24) + hang + at(...hand, 1.2, pinchThumb + pinchTip, 24) : hang;
+      const hands = closeup({ t, x: 110, y: 118, k: 1.2, back: 0, arm, turns, come, wind: soft(t, 10.7, 11.3), bend: track([[0, REST], [10.5, REST], [11.1, HOOK], [99, HOOK]], t), slip: 1, open: t > 4.95 && t < 10.45, line: held ? 'held' : t > 5.2 ? 'slack' : 'tight', sag: 26 * loose, mark: () => (mess > 0.02 ? `<g>${curls}</g>` : '') });
+      return f('M0 0H360V360H0Z', PAPER) + f('M0 292H360V360H0Z', '#DCE8E2') + pile + hands + drawer + (t > 10.9 && heap > 0.02 ? p('M294 288C296 236 262 186 204 166', GO, 3.2) : '') + (t < 3.6 ? flag(SAY.stop[lang], true, 8, 312) : t < 9.4 ? flag(SAY.off[lang], false, 8, 312) : flag(SAY[t < 11 ? 'close' : 'tight'][lang], false, 8, 312));
+    },
+  };
+
+  // Swallowed hook: the fish large, the hook inside it dashed.
+  const deep = {
+    end: 13,
+    steps: [
+      { from: 0, at: 1.8, en: 'Line goes down the throat and you cannot see the hook? Do not pull and do not dig with pliers. Hold the fish in a wet towel. Spiny or unknown? Do not hold it, just cut the line.', ru: 'Леска уходит в глотку, крючка не видно? Не тяни и не ковыряй плоскогубцами. Держи рыбу мокрым полотенцем. Колючая или незнакомая? В руки не бери, просто обрежь леску.' },
+      { from: 4, at: 6, en: 'Cut the line as close to the mouth as you can. Leave the hook inside.', ru: 'Обрежь леску как можно ближе ко рту. Крючок оставь внутри.' },
+      { from: 8, at: 9.6, en: 'Letting it go? The hook stays inside, put the fish straight back into the water. Do not hold a spiny or unknown one. Touch others only with wet hands: dry ones wipe off the slime.', ru: 'Отпускаешь? Крючок остаётся внутри, рыбу сразу в воду. Колючую или незнакомую в руки не бери. Другую трогай только мокрыми руками: сухие стирают слизь.' },
+    ],
+    draw(t, lang) {
+      const swim = t < 8 ? 0 : clamp((t - 8.4) / 4), cut = soft(t, 5.6, 6.2), water = t >= 8, fx = 92 - 190 * swim * swim, fy = water ? 190 + 8 * Math.sin(t * 3) : 190, tail = water ? 4 * Math.sin(t * 8) : 0;
+      const body = f('M196 0L258 -44L242 0L260 46Z', '#A8AD92', 3) + f('M0 0C36 -62 140 -66 212 -8V10C140 66 36 58 0 0Z', '#C9CDB4', 3) + f('M6 8C40 58 140 62 212 10C150 34 60 34 6 8Z', '#E9EBDD') + p('M58 -39C74 -12 74 16 56 38', INK, 3) + f('M130 6C150 2 168 8 176 22C158 28 140 24 130 6Z', '#A8AD92', 2.4) + dot(34, -14, 7, CREAM, 3) + dot(33, -14, 3, INK, 0) + p('M0 0C10 6 18 8 28 7', INK, 3);
+      const inside = `<g opacity=".95">${p('M2 2C30 8 52 6 74 2', GO, 3, 'stroke-dasharray="7 7"')}${at(76, 2, 0.8, p(HOOKD, PAPER, 9) + p(HOOKD, INK, 4, 'stroke-dasharray="8 6"'))}</g>`;
+      const stub = cut > 0.95 ? p(`M${n(fx)} ${n(fy)}l${water ? '4 -18' : '-14 -10'}`, GO, 4) : '', up = t < 8 ? (cut > 0.95 ? p(`M-10 ${n(70 - 26 * soft(t, 6.2, 7))}Q30 ${n(108 - 20 * soft(t, 6.2, 7))} 62 ${n(160 - 30 * soft(t, 6.2, 7))}`, GO, 4) : p(`M-10 70L${fx} ${fy}`, GO, 4)) : '';
+      const back = water ? f('M0 0H360V360H0Z', '#DCE8E2') + f('M0 96C90 92 220 100 360 95V360H0Z', SEA) + p('M40 118q14 5 30 0M270 126q14 5 30 0', CREAM, 2.4) : f('M0 0H360V360H0Z', PAPER) + f('M44 246C120 226 250 226 330 244L344 290C250 304 120 304 36 292Z', '#8DAFB8', 2.4) + p('M70 262C140 250 240 250 306 260M64 278C140 268 250 268 318 276', '#6E929C', 3) + p('M36 252l-12 -2M34 264l-12 0M34 276l-12 2M338 252l12 -2M340 264l12 0M342 276l12 2', '#6E929C', 3);
+      return back + at(fx, fy, 1, body + inside, tail) + (water ? '' : at(38, 0, 1, f('M200 262L206 152C220 138 242 144 252 162L260 262C240 268 220 268 200 262Z', '#8DAFB8', 2.4) + p('M218 162C214 190 214 226 216 254M236 160C238 190 242 226 244 256', '#6E929C', 3))) + up + stub + (t >= 4 && t < 8 ? scissors(66 + 4 * cut, 168 - 74 * (1 - soft(t, 4.2, 5.4)), 1.05, cut, 118) : '')
+        + (t < 4 ? p('M66 108L26 62l3 15m-3 -15l15 5', INK, 5) + cross(47, 86, 11) + flag(SAY.still[lang], true, 8, 312) : t < 8 ? flag(SAY.mouth[lang], true, 8, 312) : flag(SAY.back[lang], false, 8, 312));
+    },
+  };
+
+  // A fish too heavy to lift. On a beach it is slid out, from a jetty it is led to the shore.
+  const heavyOn = (deck) => ({
+    end: 20,
+    steps: [
+      { from: 0, at: 2.6, en: 'The fish pulls line off the reel? Do not wind and do not hold the line with your hand. Rod up, let it run: it gets tired. The rod bends but no line comes out? Turn the front knob a little left.', ru: 'Рыба стягивает леску с катушки? Не крути и леску рукой не держи. Удочку вверх, рыба пусть бежит: она устанет. Удочка гнётся, а леска не идёт? Поверни переднюю ручку чуть влево.' },
+      { from: 5, at: 7.4, en: 'It stopped? Slowly lift the rod. Then lower it and wind at the same time. Repeat, the line always tight. It runs again? Let it.', ru: 'Остановилась? Медленно подними удочку. Потом опускай и сразу подматывай. Повторяй, леска всегда натянута. Опять побежала? Пусть.' },
+      deck ? { from: 10.5, at: 13, en: 'Ray, shark or something you do not know? Tap Next. Never lift by the line. Lead the fish to the shore or the lowest place, off the posts. Ask for a net. Do not lean over or climb down.', ru: 'Скат, акула, что-то незнакомое? Жми «Дальше». За леску не поднимай. Веди рыбу к берегу или к самому низкому месту, мимо свай. Попроси сачок. Не наклоняйся за край и не спускайся.' }
+        : { from: 10.5, at: 13, en: 'Ray, shark, something you do not know, or letting it go? Do not drag it out, tap Next. Keeping it? Never lift by the line. Look behind you, step back slowly, slide it ashore. Stay out of the water.', ru: 'Скат, акула, что-то незнакомое или отпускаешь? Не вытаскивай, жми «Дальше». Забираешь? За леску не поднимай. Оглянись, медленно отходи и вытащи волоком. В воду не заходи.' },
+      { from: 15.5, at: 17.6, en: 'Cannot get it out, letting it go, or it is a ray, a shark, something you do not know? Do not touch it. Cut the line as close to it as you safely can.', ru: 'Не вытащить, отпускаешь или это скат, акула, что-то незнакомое? Не трогай. Обрежь леску так близко к рыбе, как это безопасно.' },
+    ],
+    draw(t, lang) {
+      const BIG = FISH('#C9CDB4');
+      if (deck && t >= 10.5 && t < 15.5) {
+        // From above: shore on the left, jetty across, the fish is led to the shallows.
+        const go = soft(t, 11, 14.8), x = mix(290, 104, go), y = 252, walk = t > 11 && t < 14.8, sway = walk ? 4 * Math.sin(t * 11) : 0, fish = [mix(262, 112, go), 96 + 5 * Math.sin(t * 2)];
+        const nose = [fish[0], fish[1]], l = Math.hypot(nose[0] - x, nose[1] - y), ux = (nose[0] - x) / l, uy = (nose[1] - y) / l, tip = [x + ux * 88, y + uy * 88], turn = Math.atan2(nose[0] - x, y - nose[1]) * 180 / Math.PI;
+        const who = p(`M-9 ${n(8 + sway)}V-10M9 ${n(8 - sway)}V-10`, INK, 9) + p('M-19 2L-12 -16L0 -30M19 2L14 -12L0 -20', INK, 11) + p('M-19 2L-12 -16L0 -30M19 2L14 -12L0 -20', SHIRT, 7) + `<ellipse cx="0" cy="2" rx="24" ry="11" fill="${SHIRT}" stroke="${INK}" stroke-width="2.4"/>` + f('M-9 -6C-9 -21 9 -21 9 -6Z', '#33413A', 2) + dot(0, 0, 11, '#33413A', 2.2);
+        return f('M0 0H360V360H0Z', SEA) + f('M0 0H64C74 90 58 200 72 360H0Z', SAND) + p('M64 0C74 90 58 200 72 360', CREAM, 6) + f('M66 0C100 100 84 220 100 360H72C58 200 74 90 64 0Z', '#A9CFC8') + p('M190 40q14 5 30 0M290 150q14 5 30 0M150 170q12 4 26 0', CREAM, 2)
+          + f('M-4 226H364V288H-4Z', '#A07A52', 2.6) + Array.from({ length: 12 }, (_, i) => p(`M${14 + i * 30} 228V286`, '#8A6642', 2)).join('') + [130, 220, 310].map((a) => dot(a, 222, 7, '#8A6642', 2) + dot(a, 292, 7, '#8A6642', 2)).join('')
+          + (t > 13.2 ? at(-150 * (1 - soft(t, 13.2, 14.6)), 0, 1, p('M112 92L-10 58', INK, 9) + p('M112 92L-10 58', '#8A6642', 5) + '<ellipse cx="152" cy="98" rx="46" ry="27" fill="#EAF2EC" fill-opacity=".6" stroke="' + INK + '" stroke-width="5"/>' + p('M124 80L168 122M140 74L186 114M160 72L194 104M180 78L136 122M160 72L118 110M194 92L160 124', CREAM, 2)) : '') + at(...nose, 0.72, BIG) + p(`M${tip.map(n).join(' ')}L${nose.map(n).join(' ')}`, GO, 2.6) + at(x, y, 1.15, who, turn) + p(`M${n(x + ux * 14)} ${n(y + uy * 14)}L${tip.map(n).join(' ')}`, BLANK, 5) + dot(x + ux * 33, y + uy * 33, 4.5, SKIN, 2) + dot(x + ux * 22, y + uy * 22, 4.5, SKIN, 2)
+          + (walk ? p(`M${n(x - 36)} 272h-40l10 -8m-10 8l10 8`, CREAM, 5) : '') + flag(SAY.above[lang], false, 196, 10);
+      }
+      const run = t < 5 ? clamp(t / 4.6) : 1, pumps = [5.4, 7.2, 8.9], up = pumps.reduce((a, s) => a + soft(t, s, s + 0.7) - soft(t, s + 0.8, s + 1.5), 0), near = pumps.reduce((a, s) => a + soft(t, s + 0.1, s + 1.5), 0) / 3;
+      const out = !deck && t >= 10.5 ? soft(t, 11.2, 15) : 0, last = t >= 15.5, cutK = last ? soft(t, 17, 17.4) : 0, gone = last ? clamp((t - 17.5) / 2.5) : 0;
+      const px = deck ? 100 : 104 - 56 * (last ? 0 : out), moving = !deck && t > 11.2 && t < 15, hold = [24, -52], grip = [px + hold[0], (deck ? EDGE : 146) + hold[1]];
+      // Waterline: the beach slopes, so the fish can come up on it.
+      const LEVEL = deck ? 168 : 196, far = last ? 0 : t < 5 ? mix(312, 344, run) : mix(252, 210, near), mouth = last ? [318 + 150 * gone, LEVEL + 32 + 24 * gone] : [mix(far, 142, out), mix(mix(LEVEL + 40, LEVEL + 18, near), 162, out)];
+      const lean = last ? 0.45 : mix(t < 5 ? 0.95 : 0.4 + 0.85 * up, 1.15, out), bow = last ? 0.9 * (1 - cutK) : mix(1.2 + 0.25 * up + 0.06 * Math.sin(t * 9) * (t < 5 ? 1 : 0), 0.95, out), rod = stick(grip, lean, bow);
+      const beach = f('M0 146H112C146 156 172 186 206 236C230 270 290 288 360 292V360H0Z', SAND, 2.4), jetty = f('M0 284C90 278 240 292 360 286V360H0Z', SAND, 2.2) + [24, 126].map((x) => f(`M${x - 6} 156H${x + 6}V290H${x - 6}Z`, '#8A6642', 2)).join('') + f(`M-4 ${EDGE}H144V${EDGE + 11}H-4Z`, '#A07A52', 2.4);
+      const swell = !deck && t > 10.5 && !last ? 5 * Math.sin(t * 2.4) : 0, wet = `M0 ${LEVEL}C200 ${n(LEVEL - 3 + swell)} 290 ${LEVEL + 3} 360 ${LEVEL - 1}V320H0Z`;
+      const cutAt = [mix(rod.tip[0], mouth[0], 0.62), mix(rod.tip[1], mouth[1], 0.62)], free = last && cutK > 0.95;
+      const wag = 6 * Math.sin(t * 9) * (1 - out), away = t < 5 || last;
+      // Running away the fish shows the other side; the line always ends at its mouth.
+      const fish = at(...mouth, 0.95, away ? `<g transform="scale(-1 1)">${BIG}</g>` : BIG, away ? wag * 0.6 : mix(-6, 50, out) + wag);
+      const thread = free ? `M${rod.tip.map(n).join(' ')}Q${n(rod.tip[0] + 14)} ${n(mix(rod.tip[1], cutAt[1], 0.6))} ${n(rod.tip[0] + 5)} ${n(cutAt[1])}M${mouth.map(n).join(' ')}l-8 -22` : `M${rod.tip.map(n).join(' ')}L${mouth.map(n).join(' ')}`;
+      const word = t < 5 ? ['nowind', true] : t < 10.5 ? (up > 0.02 && pumps.some((s) => t >= s && t < s + 0.75) ? ['raise', false] : ['wind', false]) : last ? [t < 16.7 ? 'land' : 'cut', true] : null;
+      const arrow = t < 4.6 ? p(`M${n(mouth[0] - 66)} ${n(mouth[1] + 34)}h44l-11 -8m11 8l-11 8`, GO, 4.5) : moving ? p(`M${n(px - 22)} 132h-26l10 -8m-10 8l10 8`, GO, 4.5) : '';
+      return f('M0 0H360V360H0Z', '#DCE8E2') + (deck ? f(wet, SEA) + jetty : f(wet, SEA) + beach) + p(`M250 ${LEVEL + 14}q12 4 26 0M316 ${LEVEL + 20}q10 4 22 0`, CREAM, 2) + fish + p(thread, PAPER, 4.5) + p(thread, GO, 2.4) + rod.body
+        + at(px, deck ? EDGE : 146, 1, man({ stride: moving ? 9 * Math.sin(t * 7) : 0, hold })) + arrow + (last && t < 17.8 ? scissors(cutAt[0], cutAt[1] - 40 * (1 - soft(t, 15.9, 16.8)), 0.62, cutK, 130) : '') + (word ? flag(SAY[word[0]][lang], word[1], 8, 312) : '');
+    },
+  });
+
+  // Small octopus with blue rings. `fear` from 0 to 1 lights the rings, `sway` moves the arms.
+  const eight = (fear, sway) => {
+    const skinO = `rgb(${[[201, 236], [180, 204], [138, 78]].map(([a, b]) => Math.round(mix(a, b, fear))).join(',')})`, spot = '#7B6A48';
+    const arms = [[-34, 20, -84, 34, -96, 78, -70, 84], [-26, 30, -56, 60, -60, 104, -36, 110], [-12, 34, -26, 70, -28, 116, -6, 120], [12, 34, 26, 72, 22, 112, 42, 120], [26, 30, 56, 58, 58, 100, 80, 98], [34, 20, 84, 30, 98, 70, 74, 80]];
+    const d = arms.map(([a, b, c, e, g, h, i, j], k) => { const w = sway * (k % 2 ? 5 : -5); return `M${a} ${b}C${c} ${e} ${n(g + w)} ${h} ${n(i + w * 1.6)} ${j}`; });
+    const dots = [[-22, -44], [0, -56], [22, -44], [-30, -20], [-8, -30], [14, -26], [32, -16], [-18, -6], [6, -8], [-44, 34], [-66, 46], [46, 32], [68, 44], [-38, 60], [-46, 82], [40, 60], [48, 82], [-22, 74], [20, 76], [0, 22]];
+    return d.map((x) => p(x, INK, 17)).join('') + d.map((x) => p(x, skinO, 12)).join('') + f('M0 -84C34 -84 46 -52 40 -22C36 -4 44 14 38 28C24 44 -24 44 -38 28C-44 14 -36 -4 -40 -22C-46 -52 -34 -84 0 -84Z', skinO, 3)
+      + dots.map(([x, y]) => dot(x, y, 6.5, spot, 0) + `<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="#0F7BFF" stroke-width="4.4" opacity="${n(fear)}"/>`).join('') + [-20, 20].map((x) => dot(x, 12, 8, CREAM, 2.4) + p(`M${x - 4} 12h8`, INK, 4)).join('');
+  };
+  const octopus = {
+    end: 17,
+    steps: [
+      { from: 0, at: 3.6, en: 'Do not touch any octopus. This one is small, up to 22 cm with its arms. Frightened, it turns yellow with blue rings, but they do not always show. Its bite can kill.', ru: 'Не трогай никакого осьминога. Этот маленький, до 22 см вместе со щупальцами. Испугается: желтеет, вспыхивают синие кольца. Но видны они не всегда. Укус может убить.' },
+      { from: 5, at: 8.8, en: 'On your hook or jig? Do not take it off and do not put it in the bucket. Keep children and dogs away. Do not swing it towards you. Let it hang over the water, cut the line at least an arm away from it.', ru: 'Попался на крючок или кальмарницу? Не снимай и не клади в ведро. Детей и собак не подпускай. Не подтягивай к себе. Пусть висит над водой, режь леску не ближе вытянутой руки от него.' },
+      { from: 11, at: 15.6, en: 'Arm or leg: wrap a wide bandage or strips of a shirt tightly over the bite, then from fingers to shoulder or from toes to hip. Tie on a stiff stick. Alone? Wrap what you can and lie still. Bite on the body? Press a cloth on it.', ru: 'Рука или нога: туго обмотай бинтом или полосами футболки укус, потом от пальцев до плеча или до бедра. Привяжи твёрдую палку. Один? Обмотай, сколько сможешь, и лежи. Укус на теле? Прижми ткань.' },
+    ],
+    draw(t, lang) {
+      if (t < 5) { const fear = soft(t, 2, 2.6) * (0.9 + 0.1 * Math.sin(t * 8)); return f('M0 0H360V360H0Z', '#DCE8E2') + f('M0 214C90 200 250 206 360 218V360H0Z', SAND, 2.4) + at(130, 176, 1, eight(fear, Math.sin(t * 2))) + at(288, 246, 1, f('M-28 -96C-28 -104 28 -104 28 -96V-4C28 6 -28 6 -28 -4Z', '#D9DEDA', 3) + f('M-28 -78H28V-22H-28Z', '#B8543A', 2) + '<ellipse cx="0" cy="-97" rx="24" ry="6" fill="#F4F6F3" stroke="' + INK + '" stroke-width="2.4"/>') + flag(SAY.hands[lang], true, 8, 312); }
+      if (t < 11) {
+        const cut = soft(t, 8.3, 8.7), fall = clamp((t - 8.7) / 1.1) ** 2 * 260, reach = soft(t, 5.3, 6) - soft(t, 6.9, 7.4), sw = 5 * Math.sin(t * 2.4);
+        return f('M0 0H360V360H0Z', '#DCE8E2') + f('M0 268C120 264 240 272 360 267V360H0Z', SEA) + p('M40 300q14 5 30 0M280 290q14 5 30 0', CREAM, 2.4) + p(cut > 0.95 ? 'M215 -10V44' : `M215 -10L${n(215 + sw * 0.6)} 104`, GO, 4)
+          + `<g opacity="${n(1 - clamp((fall - 150) / 90))}">` + (cut > 0.95 ? p(`M215 ${n(56 + fall)}V${n(104 + fall)}`, GO, 4) : '') + at(215 + sw * 0.6, 100 + fall, 0.6, HOOKED, 90) + at(215 + sw * 0.6, 182 + fall, 0.72, eight(1, Math.sin(t * 3))) + '</g>'
+          + (reach > 0.02 ? at(mix(440, 322, reach), 190, 0.9, pinchBack + pinchThumb + pinchTip, -60) + (t > 6 && t < 6.9 ? cross(296, 168, 20) : '') : '') + (t > 7.2 ? scissors(217 + 90 * (1 - soft(t, 7.3, 8.1)), 50, 0.95, cut, 180) : '') + flag(SAY[t < 7.2 ? 'hands' : 'cut'][lang], true, 8, 312);
+      }
+      // The arm from the left, the bite on the back of the hand.
+      const over = soft(t, 11.8, 12.4), along = soft(t, 12.5, 14.4), wood = soft(t, 14.5, 15), tie = soft(t, 15.1, 15.6);
+      const fingers = [[262, 150, 330, 140], [264, 164, 344, 160], [264, 178, 342, 180], [260, 192, 328, 200]].map(([a, b, c, d]) => p(`M${a} ${b}L${c} ${d}`, INK, 20) + p(`M${a} ${b}L${c} ${d}`, SKIN, 15)).join('');
+      const thumb = p('M222 146C238 124 256 116 274 112', INK, 22) + p('M222 146C238 124 256 116 274 112', SKIN, 17);
+      const limb = f('M-150 118H-6C70 122 130 136 196 142C226 136 262 138 274 150V194C258 206 226 206 196 200C130 210 70 226 -6 232H-150Z', SKIN, 3);
+      const strip = (x) => { const u = clamp((x + 6) / 200), a = x > 196 ? 139 : mix(118, 142, u), b = x > 196 ? 203 : mix(232, 200, u); return f(`M${n(x)} ${n(a - 4)}L${n(x + 26)} ${n(a - 1)}L${n(x + 14)} ${n(b + 4)}L${n(x - 12)} ${n(b + 4)}Z`, CREAM, 2.2); };
+      // Over the bite first, then from the fingers up the arm.
+      const count = Math.round(along * 19), strips = Array.from({ length: count }, (_, i) => strip(250 - i * 20)).join('');
+      const board = wood > 0.02 ? at(0, 90 * (1 - wood), 1, f('M-128 212H318V232H-128Z', '#A07A52', 2.6) + p('M-100 222H20M60 222H160M200 222H290', '#8A6642', 2)) : '', ties = tie > 0.02 ? [-100, -10, 90, 214].map((x) => f(`M${x} ${x < 60 ? 116 : x < 150 ? 124 : 132}h20l-4 106h-20Z`, '#A9CFC8', 2.4)).join('') : '';
+      const arm = thumb + fingers + limb + p('M-14 134q8 14 0 30', SKIND, 3) + (along < 0.3 ? dot(232, 166, 6, GO, 1.6) + (t < 11.8 ? p('M232 166m-22 0a22 22 0 1 0 44 0a22 22 0 1 0 -44 0', GO, 4, 'stroke-dasharray="7 7"') : '') : '') + (over > 0.02 ? at(0, -120 * (1 - over), 1, strip(224)) : '') + strips + board + ties
+        + f('M-190 96C-160 92 -140 96 -126 104V246C-144 252 -166 254 -190 252Z', SHIRT, 3) + (t > 12.5 && t < 14.4 ? p('M150 82H20l14 -11m-14 11l14 11', INK, 6) : '');
+      return f('M0 0H360V360H0Z', PAPER) + at(122, 40, 0.68, arm) + flag(SAY[t < 11.8 ? 'bite' : t < 14.5 ? 'wrap' : 'stiff'][lang], t < 11.8, 8, 312);
+    },
+  };
+
+  // Ray seen from above, head up; `whip` bends the tail, `hot` lights the barb.
+  const flat = (whip, hot) => { const tail = `M-7 58C-6 100 ${n(whip * 0.5 - 5)} 130 ${n(whip)} 196C${n(whip * 0.5 + 5)} 130 6 100 7 58Z`, bx = 1.13 + whip * 0.163, by = 97.3, lean = Math.atan2(whip * 0.5, 82) * -180 / Math.PI, spike = at(bx, by, 1, f('M-6 -14L7 -14L2 26Z', hot ? GO : CREAM, 2.4), lean);
+    return f(tail, '#7E7A66', 2.6) + f('M0 -84C30 -78 96 -26 124 8C98 34 44 66 0 72C-44 66 -98 34 -124 8C-96 -26 -30 -78 0 -84Z', '#8E8A74', 3) + p('M-70 0C-40 -30 -30 -34 0 -40C30 -34 40 -30 70 0M0 -40V50', '#7E7A66', 3) + [-20, 20].map((x) => dot(x, -46, 7, CREAM, 2.4) + dot(x, -48, 3, INK, 0)).join('')
+      + spike + (hot ? `<circle cx="${n(bx)}" cy="102" r="27" fill="none" stroke="${GO}" stroke-width="4" stroke-dasharray="8 7"/>` : ''); };
+  const ray = {
+    end: 12,
+    steps: [
+      { from: 0, at: 3.4, en: 'Flat, with a tail: a ray. The tail may have a venomous barb, it strikes with it. Never lift it by the tail. Some rays give an electric shock. Do not touch a ray or a shark.', ru: 'Плоский, с хвостом: скат. На хвосте бывает ядовитый шип, им он бьёт. За хвост не поднимай никогда. Некоторые скаты бьют током. Ни ската, ни акулу не трогай.' },
+      { from: 5, at: 8.4, en: 'Ray or shark: do not drag it onto the shore or the jetty. Leave it in the water, stay away from the tail and the teeth. Cut the line as close to the hook as you safely can.', ru: 'Скат или акула: не вытаскивай на берег или причал. Оставь в воде, держись подальше от хвоста и зубов. Обрежь леску как можно ближе к крючку, но без риска.' },
+    ],
+    draw(t, lang) {
+      if (t < 5) { const hit = track([[0, -20], [1.6, -20], [2, 70], [2.4, -60], [2.8, 60], [3.2, 0], [5, 0]], t); return f('M0 0H360V360H0Z', SAND) + p('M30 50q14 5 30 0M300 90q14 5 30 0M40 230q14 5 30 0M290 260q14 5 30 0', '#C7A468', 3) + at(180, 122, 1, flat(hit, t > 1.4)) + flag(SAY.hands[lang], true, 8, 312); }
+      const cut = soft(t, 8, 8.4), go = clamp((t - 8.8) / 2.6), wave = 14 * Math.sin(t * 3), x = 180 + 220 * go * go, y = 196 - 30 * go;
+      return f('M0 0H360V360H0Z', SEA) + p('M30 60q14 5 30 0M290 40q14 5 30 0M30 200q14 5 30 0M280 300q14 5 30 0', CREAM, 2.4) + at(x, y, 0.72, flat(wave, false), 70 * soft(t, 8.8, 10)) + p(cut > 0.95 ? 'M180 -10V70' : 'M180 -10V137', GO, 4) + (cut > 0.95 && go < 0.02 ? p('M180 88V137', GO, 4) : '')
+        + (t < 9.6 ? scissors(182 + 110 * (1 - soft(t, 6.4, 7.6)), 78, 0.95, cut, 180) : '') + flag(SAY.cut[lang], true, 8, 312);
+    },
+  };
+
+  // Fish that hurt or poison: nose at 0,0, the body to the right. `lit` colours the spines, `puff` blows the toadfish up.
+  const thorny = (lit) => { const c = lit ? GO : CREAM; return Array.from({ length: 9 }, (_, i) => { const x = 52 + i * 14, h = [26, 34, 38, 38, 36, 34, 31, 28, 24][i], y = -36 + i * 2.2; return f(`M${x - 6} ${y + 6}L${x + 2} ${n(y - h)}L${x + 8} ${y + 7}Z`, c, 2.2); }).join('')
+      + f('M196 4L232 -20C238 -4 238 14 232 32L196 14Z', '#A98A5E', 2.6) + f('M0 6C10 -22 34 -42 68 -44C120 -44 170 -20 202 0V18C160 34 100 46 60 42C26 38 6 26 0 6Z', '#C09E6C', 3) + f('M84 -40C100 -30 104 -10 92 4C80 -6 76 -28 84 -40ZM132 -28C146 -18 148 2 138 14C126 4 124 -16 132 -28ZM170 -14C180 -6 180 8 174 16C164 8 162 -6 170 -14Z', '#8A6A42') + f('M70 14C92 10 112 20 116 40C96 48 78 36 70 14Z', '#A98A5E', 2.4)
+      + dot(36, -16, 8, CREAM, 2.4) + dot(35, -16, 4, INK, 0) + p('M2 10C14 14 24 14 32 11', INK, 3) + [[22, 14, 10, 40], [58, 26, 70, 52], [46, -40, 38, -62]].map(([a, b, d, e]) => f(`M${a - 5} ${b}L${d} ${e}L${a + 6} ${b + 1}Z`, c, 2.2)).join(''); };
+  const toadish = (puff) => { const a = 40 * puff, b = 64 * puff; return f('M158 -6L198 -22C204 -8 204 12 198 26L158 10Z', '#B9824F', 2.6) + f(`M0 0C6 -34 46 ${n(-52 - a)} 90 ${n(-46 - a)}C126 ${n(-42 - a * 0.7)} 148 -16 166 -8V10C140 ${n(26 + b * 0.5)} 110 ${n(38 + b)} 74 ${n(38 + b)}C34 ${n(36 + b)} 6 ${n(24 + b * 0.5)} 0 0Z`, '#F1EBD2', 3)
+      + f(`M0 0C6 -34 46 ${n(-52 - a)} 90 ${n(-46 - a)}C126 ${n(-42 - a * 0.7)} 148 -16 166 -8C120 4 50 -6 0 0Z`, '#A9A05F', 2.4) + [[52, -34], [74, -22], [96, -32], [118, -18], [66, -44], [138, -12], [88, -12]].map(([x, y]) => dot(x, y - a * 0.6 * (y < -20 ? 1 : 0.4), 5, '#5D5630', 0)).join('') + dot(34, -20 - a * 0.3, 9, '#C9552F', 2.4) + dot(33, -20 - a * 0.3, 4, INK, 0) + p('M0 -4C-8 -4 -8 8 0 8M-6 2h8', INK, 3); };
+  const pliers = (x, y, r) => at(x, y, 1, [1, -1].map((s) => p(`M-14 ${2 * s}L-34 ${9 * s}C-60 ${16 * s} -84 ${13 * s} -112 ${15 * s}`, INK, 15) + p(`M-36 ${10 * s}C-60 ${16 * s} -84 ${13 * s} -112 ${15 * s}`, '#C9552F', 10) + f(`M-20 ${7 * s}L18 ${3.5 * s}V0H-20Z`, STEEL, 2.2)).join('') + dot(-16, 0, 6, STEEL, 2.2), r);
+  // Shown first, then shaken off the hook over the water.
+  const shake = (first, second, show, hung) => ({
+    end: 12, steps: [{ from: 0, at: 3.4, ...first }, { from: 5, at: 7.4, ...second }],
+    draw(t, lang) {
+      if (t < 5) return f('M0 0H360V360H0Z', '#DCE8E2') + f('M-5 250C90 238 250 242 365 252V365H-5Z', SAND, 2.4) + show(t) + flag(SAY.hands[lang], true, 8, 312);
+      const hold = soft(t, 5.3, 6.2), turn = 150 * soft(t, 6.8, 8), fall = clamp((t - 8.1) / 1.1) ** 2 * 270, a = turn * Math.PI / 180, spin = (x, y) => [180 + x * Math.cos(a) - (y - 26) * Math.sin(a), 96 + x * Math.sin(a) + (y - 26) * Math.cos(a)], mouth = spin(mix(7, 27, soft(t, 6.9, 8)), mix(42, 48, soft(t, 6.9, 8))), eye = spin(0, 0);
+      return f('M0 0H360V360H0Z', '#DCE8E2') + f('M0 268C120 264 240 272 360 267V360H0Z', SEA) + p('M40 300q14 5 30 0M290 300q14 5 30 0', CREAM, 2.4) + p(`M180 -10Q${n(180 + turn * 0.3)} 30 ${eye.map(n).join(' ')}`, GO, 4)
+        + `<g transform="translate(180 96) rotate(${n(turn)}) scale(-1 1)">${at(0, -26, 1, HOOKED, 90)}</g>` + `<g opacity="${n(1 - clamp((fall - 150) / 100))}">${at(mouth[0], mouth[1] + fall, 0.66, hung, 90 + 5 * Math.sin(t * 6) * (t < 8 ? 1 : 0))}</g>` + `<g opacity=".6">${f('M0 268C120 264 240 272 360 267V360H0Z', SEA)}</g>` + (fall > 50 ? `<ellipse cx="${n(mouth[0])}" cy="268" rx="${n(20 + fall * 0.22)}" ry="${n(4 + fall * 0.03)}" fill="none" stroke="${CREAM}" stroke-width="3"/>` : '') + (hold > 0.02 ? pliers(mix(420, 188, hold), 96, 180 + turn * 0.25) : '') + flag(SAY[t < 6.6 ? 'grab' : 'over'][lang], false, 8, t < 6.6 ? 312 : 10);
+    },
+  });
+  const spiny = shake(
+    { en: 'Small and blotchy, big head, spines on the head and back: a soldier fish (cobbler). The spines are venomous. Flathead: sharp spines at the gills. Unknown fish? Treat it as spiny.', ru: 'Пятнистая, большая голова, шипы на голове и спине: рыба-солдат (soldier fish, cobbler). Шипы ядовитые. У плоскоголова (flathead) острые шипы у жабр. Не знаешь рыбу? Считай колючей.' },
+    { en: 'Do not take it in your hand. Let it hang over the water, grip the hook with pliers and turn it upside down: the fish drops off. Does not work? Cut the line.', ru: 'В руку не бери. Пусть висит над водой. Возьми крючок плоскогубцами и переверни: рыба упадёт сама. Не выходит? Обрежь леску.' },
+    (t) => at(64, 208, 1.05, thorny(t > 1.5)), thorny(false));
+  const toad = shake(
+    { en: 'Small beak for a mouth, blows up like a ball, may have spots or spines. Toadfish, blowfish, puffer: never eat it, whatever its size.', ru: 'Рот маленьким клювом, раздувается шаром, бывает в пятнах или в иголках. Это рыба-жаба (toadfish, puffer), родня фугу: есть нельзя. Любого размера.' },
+    { en: 'Do not take it in your hand, it can bite. Turn the hook upside down with pliers over the water: the fish drops off. Does not work? Cut the line.', ru: 'В руку не бери: может укусить. Переверни крючок плоскогубцами над водой: рыба упадёт сама. Не выходит? Обрежь леску.' },
+    (t) => at(80, 208 - 72 * soft(t, 1.4, 2.6), 1.1, toadish(soft(t, 1.4, 2.6))), toadish(0.4));
+
+  const whiskered = (lit) => { const c = lit ? GO : CREAM; return f('M118 -30C150 -44 200 -26 232 2C204 30 156 34 116 26Z', '#6F6A50', 2.6) + f('M0 4C8 -22 40 -36 78 -34C130 -30 180 -12 214 2C176 18 122 32 74 32C34 32 6 24 0 4Z', '#8C866A', 3) + f('M24 28C50 34 100 32 130 24C100 22 60 20 24 28Z', '#DAD3B4', 0) + f('M72 -33L86 -62L108 -32Z', '#6F6A50', 2.4) + f('M66 -32L78 -70L78 -33Z', c, 2.2) + f('M58 18L84 46L88 22Z', '#6F6A50', 2.4) + f('M52 18L78 54L64 18Z', c, 2.2)
+      + p('M4 0C-10 -12 -14 -20 -12 -30M2 6C-14 6 -22 0 -28 -8M4 12C-10 18 -16 26 -16 36M12 18C6 28 6 36 10 44', INK, 3) + dot(34, -12, 5, CREAM, 2.2) + dot(33, -12, 2.4, INK, 0) + p('M2 8C12 12 20 12 28 9', INK, 2.6); };
+  const catfish = shake(
+    { en: 'Whiskers, smooth skin, no scales: a catfish. It is protected, it goes back. Venomous spines in the fins on its back and sides: do not take it in your hand.', ru: 'Усы, гладкая кожа без чешуи: это сом. Он охраняется, его отпускают. В плавниках на спине и по бокам ядовитые шипы: в руку не бери.' },
+    { en: 'Hold it low, right above the water. Grip the hook with pliers and turn it upside down: the fish drops back. Does not work? Cut the line at the mouth.', ru: 'Держи низко, у самой воды. Возьми крючок плоскогубцами и переверни: рыба упадёт в воду. Не выходит? Обрежь леску у рта.' },
+    (t) => at(76, 210, 1.05, whiskered(t > 1.5)), whiskered(false));
+
+  // Letting a fish go: wet hands, hook out, into the water on two hands, wait until it swims.
+  const release = {
+    end: 19,
+    steps: [
+      { from: 0, at: 2.6, en: 'Letting it go? Keep the fish in the water if you can, take the hook out there. Have to touch it? Wet your hands first: dry hands wipe off the slime that protects it.', ru: 'Отпускаешь? Если можно, оставь рыбу в воде и вынь крючок там. Придётся трогать? Сначала намочи руки: сухие стирают слизь, которая её защищает.' },
+      { from: 4, at: 7, en: 'Out of the water: lay it on a wet towel. Pull the hook out with pliers. Keep fingers out of the gills. Hook deep inside? Do not pull, cut the line at the mouth.', ru: 'Достал? Положи на мокрое полотенце. Вынь крючок плоскогубцами. За жабры не бери. Крючок глубоко? Не тяни, обрежь леску у рта.' },
+      { from: 9, at: 11.6, en: 'Carry it flat on two hands: one under the head, one under the belly. Lower it into the water, do not throw. High jetty? Lower it in a net or go to the lowest place.', ru: 'Неси ровно, на двух руках: одна под головой, другая под брюхом. Опусти в воду, не бросай. Причал высокий? Опусти в сачке или иди к самому низкому месту.' },
+      { from: 13.5, at: 16, en: 'It does not swim? Hold it in the water and move it gently forward until it swims off by itself.', ru: 'Не плывёт? Держи в воде и медленно веди вперёд, пока не уплывёт сама.' },
+    ],
+    draw(t, lang) {
+      const wag = 3 * Math.sin(t * 7), thumb = (x, y, s) => { const d = `M${x + 6 * s} ${n(y)}q${-2 * s} -18 ${-14 * s} -28`; return p(d, INK, 17) + p(d, SKIN, 12) + dot(x + 6 * s, y + 1, 9, SKIN, 0); }, grip = () => { const a = 'M300 -20C300 60 284 130 224 166', sl = 'M300 -20C300 20 298 50 288 82', q = [0, 1, 2, 3].map((i) => `M${206 + i * 13} ${164 + Math.abs(i - 1) * 2}q-8 18 -9 ${36 - Math.abs(i - 1) * 4}`); return p(a, INK, 34) + q.map((z) => p(z, INK, 17)).join('') + p(a, SKIN, 28) + q.map((z) => p(z, SKIN, 11)).join('') + dot(224, 164, 13, SKIN, 0) + p(sl, INK, 42) + p(sl, SHIRT, 36); }, big = (x, y, r = 0) => at(x, y, 2, FISH('#C9CDB4'), r), arm = (x, y, s) => { const d = `M${x + 60 * s} -20C${x + 62 * s} ${y * 0.4} ${x + 44 * s} ${y * 0.8} ${x} ${y}`; const u = -s, bones = [0, 1, 2, 3].map((i) => `M${n(x - 4 * u)} ${n(y - 12 + i * 8)}l${22 * u} ${2 + i * 2}l${(16 - Math.abs(i - 1) * 3) * u} ${-4 + i * 2}`), th = `M${n(x - 12 * u)} ${n(y - 10)}q${10 * u} -14 ${26 * u} -20`; return p(d, INK, 34) + p(th, INK, 17) + bones.map((q) => p(q, INK, 15)).join('') + p(d, SKIN, 28) + p(th, SKIN, 12) + bones.map((q) => p(q, SKIN, 10)).join('') + p(`M${x + 62 * s} -20C${x + 63 * s} ${n(y * 0.1)} ${x + 62 * s} ${n(y * 0.2)} ${x + 61 * s} ${n(y * 0.32)}`, INK, 42) + p(`M${x + 62 * s} -20C${x + 63 * s} ${n(y * 0.1)} ${x + 62 * s} ${n(y * 0.2)} ${x + 61 * s} ${n(y * 0.32)}`, SHIRT, 36); };
+      const water = (y) => f(`M0 ${y}C120 ${y - 4} 240 ${y + 4} 360 ${y - 1}V360H0Z`, SEA) + p(`M30 ${y + 24}q14 5 30 0M290 ${y + 30}q14 5 30 0`, CREAM, 2.4);
+      if (t < 4) { const dip = soft(t, 0.8, 1.6) - soft(t, 2.4, 3.2), y = 60 + 176 * dip; return f('M0 0H360V360H0Z', '#DCE8E2') + arm(130, y + 20, -1) + arm(230, y + 20, 1) + `<g opacity=".82">${water(196)}</g>` + (t > 2.6 ? [[120, 70], [150, 96], [214, 74], [240, 100]].map(([x, z]) => f(`M${x} ${n(z + 30 * (t - 2.6) - 9)}q-9 13 0 18q9 -5 0 -18Z`, '#6FB0C4', 2)).join('') : '') + flag(SAY.wet[lang], false, 8, 312); }
+      if (t < 9) { const come = soft(t, 4.3, 5.4), out = soft(t, 6, 7.2), hx = 118 - 210 * out; return f('M0 0H360V360H0Z', PAPER) + f('M40 236C120 218 250 218 334 234L346 292C250 304 120 304 34 290Z', '#8DAFB8', 2.4) + p('M66 254C140 242 240 242 310 252M60 274C140 264 250 264 322 272', '#6E929C', 3) + p(`M${n(hx - 74)} 180C${n(hx - 100)} 150 -10 130 -20 120`, GO, 4) + at(hx - 72, 180, 1, HOOKED) + big(100, 196) + grip() + pliers(mix(-150, hx - 58, come), 180, 0) + flag(SAY.pull[lang], false, 8, 312); }
+      if (t < 13.5) { const low = soft(t, 9.8, 12.4), y = mix(110, 236, low); return f('M0 0H360V360H0Z', '#DCE8E2') + arm(128, y + 34, -1) + arm(222, y + 36, 1) + big(78, y) + thumb(128, y + 34, -1) + thumb(222, y + 36, 1) + `<g opacity=".72">${water(196)}</g>` + p('M330 90v64l-11 -12m11 12l11 -12', INK, 5) + flag(SAY.down[lang], false, 8, 312); }
+      const move = 40 * soft(t, 14, 16.4), off = clamp((t - 16.8) / 2) ** 2 * 330, x = 104 - move;
+      return f('M0 0H360V360H0Z', '#DCE8E2') + arm(x + 50, 232, -1) + arm(x + 144, 234, 1) + big(x - off, 200, off ? wag : 0) + (off ? '' : thumb(x + 50, 232, -1) + thumb(x + 144, 234, 1)) + `<g opacity=".6">${water(130)}</g>` + (t < 16.6 ? p('M300 270h-86l13 -11m-13 11l13 11', GO, 5) : '') + flag(SAY[t < 16.8 ? 'lead' : 'gone'][lang], false, 8, 312);
+    },
+  };
+
+  // Knot. Same shape as the still pictures in art.js. Every strand is a cubic, so it can be cut at any length or bent into another.
+  const seg = (a, k) => { const m = (u, v) => [mix(u[0], v[0], k), mix(u[1], v[1], k)], [A, B, C, E] = a, q = m(A, B), r = m(B, C), s = m(C, E), u = m(q, r), v = m(r, s); return [A, q, u, m(u, v)]; };
+  const morph = (a, b, k) => a.map((q, i) => [mix(q[0], b[i][0], k), mix(q[1], b[i][1], k)]);
+  const D = (...list) => list.map((a, i) => `${i ? 'L' : 'M'}${a[0].map(n).join(' ')}C${a.slice(1).map((q) => q.map(n).join(' ')).join(' ')}`).join('');
+  const cord = (d, c, w = 6) => p(d, INK, w + 3.5) + p(d, c, w);
+  const LINE = '#5E8580', SOFT = '#F0A486';
+  const knot = {
+    end: 21,
+    steps: [
+      { from: 0, at: 1.9, en: 'Push 15-20 cm of line through the eye.', ru: 'Продень 15-20 см лески в ушко.' },
+      { from: 2.6, at: 6, en: 'Wrap the loose end around the line 7 times.', ru: 'Обмотай свободный конец вокруг лески 7 раз.' },
+      { from: 9, at: 11, en: 'Put the end through the small gap next to the eye.', ru: 'Просунь конец в маленькую петлю возле ушка.' },
+      { from: 11.6, at: 13.6, en: 'A big loop has formed. Put the end through it.', ru: 'Получилась большая петля. Продень конец в неё.' },
+      { from: 14.4, at: 16.4, en: 'Wet it with spit. Hold the hook with pliers. Pull the long line slowly until the wraps sit tight against the eye.', ru: 'Смочи слюной. Держи крючок плоскогубцами. Медленно тяни за длинную леску, пока витки не прижмутся к ушку.' },
+      { from: 18, at: 19.6, en: 'Cut the loose end, leave 2 mm. Pull hard once by hand: if the knot slips, tie it again.', ru: 'Обрежь свободный конец, оставь 2 мм. Один раз сильно потяни рукой: узел пополз, значит, завяжи заново.' },
+    ],
+    draw(t, lang) {
+      const pull = soft(t, 14.9, 17.6), hot = (a, b) => (t >= a && t < b ? GO : SOFT);
+      const X = [0, 1, 2, 3, 4, 5, 6].map((i) => [66 + i * 16, 158 + i * 11]);
+      const front = (i) => morph([[X[i][0] + 9, 106], [X[i][0] + 7, 98], [X[i][0] + 1, 86], [X[i][0], 78]], [[X[i][1] + 6, 104], [X[i][1] + 5, 96], [X[i][1] + 1, 88], [X[i][1], 80]], pull);
+      const behind = (i) => morph([[X[i][0] + 16, 78], [X[i][0] + 15, 82], [X[i][0] + 13, 104], [X[i][0] + 9, 106]], [[X[i][1] + 11, 80], [X[i][1] + 10, 84], [X[i][1] + 8, 102], [X[i][1] + 6, 104]], pull);
+      // 1: the end goes in from the front and comes back behind the ring.
+      const inn = soft(t, 0.3, 1.1), out = soft(t, 1.1, 2.2), settle = soft(t, 2.6, 3.2);
+      const turn = morph(morph([[262, 92], [258, 124], [214, 128], [171, 128]], [[262, 92], [250, 132], [186, 138], [171, 106]], settle), [[262, 92], [260, 106], [248, 112], [230, 104]], pull);
+      // 2: seven wraps, front and back in turn, from the eye outwards.
+      const w = clamp((t - 3.2) / 5.4) * 13, under = [], above = [];
+      let end = turn[3], low = true;
+      for (let s = 0; s < Math.min(13, Math.ceil(w)); s++) { const i = 6 - Math.ceil(s / 2), k = Math.min(1, w - s), part = seg(s % 2 ? behind(i) : front(i), k); (s % 2 ? under : above).push(D(part)); end = part[3]; low = s % 2 === 1; }
+      // The end that is still free swings round the line with every wrap and gets shorter.
+      const spare = t < 9 ? 1 : 1 - soft(t, 9, 9.4), len = mix(1, 0.45, w / 13) * spare, dy = w < 0.65 ? -1 : -Math.cos(Math.PI * (w - 0.65));
+      const freeFlat = [end, [end[0] - 22, end[1]], [end[0] - 46, end[1]], [end[0] - 70, end[1]]], freeSwing = [end, [end[0] - 4, end[1] + 20 * dy * len], [end[0] - 16, end[1] + 40 * dy * len], [end[0] - 30, end[1] + 62 * dy * len]];
+      const free = out >= 1 && spare > 0.02 ? D(morph(freeFlat, freeSwing, settle)) : '';
+      if (free && under.length + above.length) (low ? under : above).push(free);
+      const loose = under.length + above.length ? '' : free;
+      // 3 and 4: over the wraps, down through the small gap, round and up through the big loop.
+      const go3 = clamp((t - 9.1) / 1.9), go4 = clamp((t - 11.8) / 1.9), e3 = go3 * go3 * (3 - 2 * go3) * 2.6, e4 = go4 * go4 * (3 - 2 * go4) * 2.7;
+      const arcA = morph([[66, 78], [52, 30], [186, 6], [212, 56]], [[158, 80], [166, 74], [204, 74], [216, 80]], pull), arcB = morph([[212, 56], [219, 70], [218, 90], [218, 106]], [[216, 80], [221, 83], [222, 88], [222, 92]], pull);
+      const dip = morph([[218, 106], [219, 156], [192, 158], [192, 118]], [[222, 92], [222, 96], [222, 96], [222, 92]], pull), rise = morph([[192, 118], [192, 100], [192, 80], [192, 64]], [[222, 92], [222, 86], [221, 80], [220, 75]], pull), off = morph([[192, 64], [192, 46], [187, 30], [178, 6]], [[220, 75], [217, 64], [210, 52], [198, 44]], pull);
+      const arcs = e3 > 0 ? D(...[arcA, arcB].slice(0, Math.ceil(Math.min(2, e3))).map((a, i) => seg(a, Math.min(1, e3 - i)))) : '';
+      const poke = e3 > 2 ? 60 * (e3 - 2) * (1 - soft(t, 11.8, 12.1)) : 0, cutAt = t > 19.3 ? 0.3 : 1;
+      const main = cord('M-40 92H262', LINE), eye = cord('M279 92H340', STEEL, 7) + cord('M262 75A17 17 0 1 1 261 75', STEEL, 7);
+      const enter = p('M240 92H262', INK, 9.5) + p('M236 92H262', LINE, 6) + (out > 0 ? p('M262 92L260.5 97', t < 9 ? GO : SOFT, 6) : '');
+      const gap = t > 9 && t < 11.6 ? f('M174 97H238C240 100 242 103 243 106C228 124 192 126 176 106Z', '#FFD866') : '', big = t > 11.6 && t < 14.4 ? f('M74 72C66 34 184 16 205 58C210 68 211 76 211 86H180L166 72Z', '#FFD866') : '';
+      const c2 = t < 9 ? GO : SOFT, c3 = hot(0, 11.8), c4 = hot(0, 14.9);
+      let body;
+      if (t < 1.1) { const x = mix(120, 262, inn); body = eye + cord(`M-40 92H${n(x)}`, LINE) + p(`M${n(Math.max(-40, x - 44))} 92H${n(x)}`, GO, 6); }
+      else {
+        body = gap + big + (under.length ? cord(under.join(''), c2) : '') + cord(D(seg(turn, Math.max(0.02, out))) + loose, c2)
+          + (e4 > 1.7 ? cord(D(seg(off, Math.min(1, e4 - 1.7) * cutAt)), t > 18 ? GO : c4) : '') + (arcs ? cord(arcs + (poke > 0 ? `V${n(106 + poke)}` : ''), c3) : '') + main + (above.length ? cord(above.join(''), c2) : '')
+          + (e4 > 0 ? cord(D(...[dip, rise].slice(0, Math.ceil(Math.min(2, e4 / 0.85))).map((a, i) => seg(a, Math.min(1, e4 / 0.85 - i)))), c4) + p(D(seg(dip, 0.04)), c4, 6) + (e4 > 1.75 ? p(D(seg(off, 0.1)), c4, 6) : '') : '') + eye + enter;
+      }
+      const label = (x, y, s, size = 20) => `<text x="${x}" y="${y}" font-size="${size}" font-weight="700" text-anchor="middle" fill="${INK}" font-family="sans-serif">${s}</text>`;
+      const extra = t > 1.9 && t < 2.6 ? p('M108 150H262M108 144V156M262 144V156', INK, 2) + label(185, 172, lang === 'ru' ? '15-20 см' : '15-20 cm', 16)
+        : t > 3.2 && t < 9 ? label(118, 172, `${Math.min(7, Math.ceil((w + 0.5) / 2))} / 7`, 24)
+          : t > 14.4 && t < 18 ? (t < 15.4 ? `<g transform="translate(0 ${n(52 * soft(t, 14.4, 15.2))})">${f('M118 6C108 22 106 26 106 33A12 12 0 0 0 130 33C130 26 128 22 118 6Z', '#6FB0C4', 2)}</g>` : '') + p(`M${n(116 - 36 * pull)} 128H${n(62 - 36 * pull)}M${n(74 - 36 * pull)} 118L${n(62 - 36 * pull)} 128L${n(74 - 36 * pull)} 138`, GO, 5) : '';
+      const snip = soft(t, 18.8, 19.3), shut = 1 - 0.8 * snip, sx = mix(60, 0, soft(t, 18, 18.7));
+      const half = (s) => f(`M164 62L${n(230)} ${n(66 + 13 * s * shut)}L166 ${66 + 3 * s}Z`, STEEL, 2) + p(`M168 65L134 ${n(65 - 15 * s * shut)}`, INK, 7) + p(`M168 65L134 ${n(65 - 15 * s * shut)}`, STEEL, 3.4) + p(`M126 ${n(59 - 19 * s * shut)}A9 9 0 1 1 125.900 ${n(59 - 19 * s * shut)}`, INK, 4.6);
+      const scissors = t > 18 && t < 20 ? `<g opacity="${n(1 - soft(t, 19.6, 20))}" transform="translate(${n(-sx)} ${n(-sx * 0.4)})">${half(1)}${half(-1)}${dot(168, 65, 3, INK, 0)}</g>` : '';
+      const bit = t > 19.3 && t < 20.2 ? `<g opacity="${n(1 - soft(t, 19.8, 20.2))}" transform="translate(${n(-24 * (t - 19.3))} ${n(90 * (t - 19.3) ** 2)})">${cord('M213 58C209 52 204 47 198 44', GO)}</g>` : '';
+      const two = t > 19.6 ? p('M236 60V74M231 60H241M231 74H241', INK, 2) + label(262, 66, lang === 'ru' ? '2 мм' : '2 mm', 16) : '';
+      return f('M0 0H360V360H0Z', PAPER) + `<g transform="translate(-22 88) scale(1.33)">${body}${extra}${bit}${scissors}${two}</g>`;
+    },
+  };
+
+  // Picture with play, stop, step and drag. `from` and `to` limit it to some steps of the film.
+  // `bare`: one step without caption and step keys, the page around it has its own.
+  // `was` is the state of the same film before the page was drawn again. Returns { stop, state }.
+  const WORDS = { play: { en: 'Play', ru: 'Пуск' }, stop: { en: 'Stop', ru: 'Стоп' }, prev: { en: 'Previous step', ru: 'Предыдущий шаг' }, next: { en: 'Next step', ru: 'Следующий шаг' }, slow: { en: 'Slow', ru: 'Медленно' }, seek: { en: 'Drag to any frame', ru: 'Веди пальцем до нужного кадра' } };
+  const REST_AT_END = 0.8;
+  let running = null;
+  function play(box, film, lang, { from = 0, to = film.steps.length - 1, bare = false, auto = true, was = null } = {}) {
+    const T = (k) => WORDS[k][lang], begin = film.steps[from].from, end = to + 1 < film.steps.length ? film.steps[to + 1].from - 0.01 : film.end;
+    box.innerHTML = `<div class="film${bare ? ' bare' : ''}"><svg viewBox="0 0 360 360" role="img"></svg>${bare ? '' : '<p class="say"></p>'}<input type="range" min="${begin}" max="${end}" step="0.01" aria-label="${T('seek')}"><div class="keys">${bare ? '' : `<button data-k="prev" aria-label="${T('prev')}">‹</button>`}<button data-k="play"></button>${bare ? '' : `<button data-k="next" aria-label="${T('next')}">›</button>`}<button data-k="slow" aria-pressed="false">${T('slow')}</button></div></div>`;
+    const q = (x) => box.querySelector(x), svg = q('svg'), say = q('.say'), bar = q('input'), key = q('[data-k=play]'), slow = q('[data-k=slow]');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let t = was ? was.t : auto && !calm ? begin : film.steps[from].at, on = false, speed = was ? was.speed : 1, last = 0, wait = 0, raf = 0, shown = -1;
+    const stepAt = () => film.steps.reduce((a, s, i) => (t >= s.from ? i : a), 0);
+    const show = () => {
+      svg.innerHTML = film.draw(t, lang); bar.value = t;
+      const i = stepAt();
+      if (i !== shown) { shown = i; const text = film.steps[i][lang]; if (say) say.textContent = `${i - from + 1}. ${text}`; svg.setAttribute('aria-label', text); }
+    };
+    // Only one film moves at a time, and none that is out of sight: battery.
+    const run = (go) => {
+      if (go && running && running !== run) running(false);
+      on = go; running = go ? run : running === run ? null : running;
+      last = 0; key.textContent = T(on ? 'stop' : 'play'); cancelAnimationFrame(raf); if (on) raf = requestAnimationFrame(tick);
+    };
+    function tick(now) {
+      const dt = last ? Math.min(250, now - last) / 1000 : 0; last = now;
+      if (t < end) t = Math.min(end, t + dt * speed); else { wait += dt; if (wait > REST_AT_END) { wait = 0; t = begin; } }
+      show(); raf = requestAnimationFrame(tick);
+    }
+    const toggle = () => { if (!on && t >= end - 1e-6) t = begin; run(!on); };
+    const jump = (d) => { const count = to - from + 1; t = film.steps[from + (stepAt() - from + d + count) % count].at; run(false); show(); };
+    svg.addEventListener('click', toggle);
+    bar.addEventListener('input', () => { t = +bar.value; run(false); show(); });
+    q('.keys').addEventListener('click', (e) => {
+      const k = e.target.dataset.k;
+      if (k === 'play') toggle(); else if (k === 'prev') jump(-1); else if (k === 'next') jump(1);
+      else if (k === 'slow') { speed = speed === 1 ? 0.4 : 1; slow.setAttribute('aria-pressed', String(speed !== 1)); }
+    });
+    slow.setAttribute('aria-pressed', String(speed !== 1));
+    const eye = new IntersectionObserver((list) => { if (!list[list.length - 1].isIntersecting && on) run(false); });
+    show(); run(was ? was.on : auto && !calm); eye.observe(svg);
+    return { stop() { const state = { t, on, speed }; run(false); eye.disconnect(); return state; } };
+  }
+  return { films: { cast, lob, knot, snag: snagged(false, false), snagDeck: snagged(true, false), snagSquid: snagged(false, true), snagDeckSquid: snagged(true, true), tangle, loops, deep, octopus, ray, spiny, toad, catfish, release, heavy: heavyOn(false), heavyDeck: heavyOn(true), float, squid, carp: lying('carp'), bottom: lying('bottom') }, play };
+})();
+if (typeof module !== 'undefined') module.exports = MOTION;

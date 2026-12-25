@@ -1,0 +1,263 @@
+// Picks a plan for a day. Pure functions, no DOM, no network: see test/engine.test.js.
+const TZ = 'Australia/Adelaide';
+const HOUR = 3600e3;
+// Straight-line km covered per hour of driving: roads are longer, and parking takes time.
+const ROAD = 45;
+
+// Wind limits in km/h. 48 is the strong wind warning level; the rest are our own careful
+// assumptions, because no official limit for fishing from shore was found.
+// Waves are metres on the open sea; the shore can get more or less than that.
+const LIMITS = { severeAvg: 48, severeGust: 75, openAvg: 28, openGust: 40, onshoreAvg: 25, calm: 15, riverAvg: 35, riverGust: 55, waveNote: 2, waveStop: 3.5 };
+
+function localDate(ts) {
+  const p = {};
+  for (const { type, value } of new Intl.DateTimeFormat('en-AU', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(ts)) p[type] = +value;
+  return { y: p.year, m: p.month, d: p.day };
+}
+
+function addDays({ y, m, d }, n) {
+  const t = new Date(Date.UTC(y, m - 1, d + n));
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+}
+
+// Sunrise and sunset, NOAA approximation, good to a couple of minutes.
+function sun({ y, m, d }, lat, lon) {
+  const rad = Math.PI / 180;
+  const doy = (Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 0)) / 864e5;
+  const g = (2 * Math.PI / 365) * (doy - 1);
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const ha = Math.acos(Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec)) / rad;
+  const at = (deg) => Date.UTC(y, m - 1, d) + (720 - 4 * (lon + deg) - eq) * 60e3;
+  return { rise: at(ha), set: at(-ha) };
+}
+
+function slotsFor(date, spot, now) {
+  const s = sun(date, spot.lat, spot.lon);
+  return [
+    { id: 'dawn', from: s.rise - 0.5 * HOUR, to: s.rise + 2.5 * HOUR },
+    { id: 'day', from: s.rise + 2.5 * HOUR, to: s.set - 2.5 * HOUR },
+    { id: 'dusk', from: s.set - 2.5 * HOUR, to: s.set + 0.5 * HOUR },
+  ].map((x) => ({ ...x, from: Math.max(x.from, now) })).filter((x) => x.to - x.from >= HOUR);
+}
+
+// forecast: { time: [ms], wind: [km/h], gust: [], dir: [deg from], rain: [mm], wave: [m, open sea] or missing }
+// Keeps every hour, because a slot is only as safe as its worst hour. `partial` means that some
+// hour has no usable wind: the caller must then treat the slot as unknown, never as calm.
+function weatherIn(forecast, from, to) {
+  if (!forecast) return null;
+  const hours = [];
+  let rain = 0, x = 0, yy = 0, rows = 0;
+  forecast.time.forEach((t, i) => {
+    if (t < from - HOUR / 2 || t > to + HOUR / 2) return;
+    rows += 1;
+    const wind = forecast.wind[i], gust = forecast.gust[i], dir = forecast.dir[i], wave = forecast.wave ? forecast.wave[i] : null;
+    if (Number.isFinite(forecast.rain[i])) rain += forecast.rain[i];
+    if (![wind, gust, dir].every(Number.isFinite)) {
+      // A gale is still a gale when the other columns are missing.
+      hours.push({ wind: Number.isFinite(wind) ? wind : 0, gust: Number.isFinite(gust) ? gust : 0, dir: Number.isFinite(dir) ? dir : 0, wave, unknown: true });
+      return;
+    }
+    hours.push({ wind, gust, dir, wave });
+    x += wind * Math.cos(dir * Math.PI / 180);
+    yy += wind * Math.sin(dir * Math.PI / 180);
+  });
+  if (!rows) return null;
+  const top = (k) => Math.max(...hours.map((h) => h[k]));
+  const waves = hours.map((h) => h.wave).filter(Number.isFinite);
+  return {
+    wind: Math.round(top('wind')), gust: Math.round(top('gust')), rain: Math.round(rain * 10) / 10,
+    dir: (Math.round(Math.atan2(yy, x) * 180 / Math.PI) + 360) % 360,
+    wave: waves.length ? Math.round(Math.max(...waves) * 10) / 10 : null,
+    partial: hours.some((h) => h.unknown) || rows < Math.floor((to - from) / HOUR), hours,
+  };
+}
+
+// Compass range from [a, b], clockwise. A range may cross north: [315, 45].
+const inArc = (dir, [a, b]) => (a <= b ? dir >= a && dir <= b : dir >= a || dir <= b);
+
+function hourFit(spot, w) {
+  if (w.wind >= LIMITS.severeAvg || w.gust >= LIMITS.severeGust) return { fit: 0, stop: 'severe', note: null };
+  if (spot.sheltered) {
+    if (w.wind >= LIMITS.riverAvg || w.gust >= LIMITS.riverGust) return { fit: 0, stop: 'strong', note: null };
+    if (w.wind < 25 && w.gust < 40) return { fit: 1, stop: null, note: null };
+    return { fit: 0.8, stop: null, note: 'windy' };
+  }
+  const onshore = !!spot.bad && inArc(w.dir, spot.bad);
+  if (w.wind >= LIMITS.openAvg || w.gust >= LIMITS.openGust) return { fit: 0, stop: 'strong', note: null };
+  if (w.wave >= LIMITS.waveStop) return { fit: 0, stop: 'swell', note: null };
+  if (onshore && w.wind >= LIMITS.onshoreAvg) return { fit: 0, stop: 'onshore', note: null };
+  if (w.wave >= LIMITS.waveNote) return { fit: 0.55, stop: null, note: 'swell' };
+  if (w.wind < LIMITS.calm) return { fit: 1, stop: null, note: null };
+  return onshore ? { fit: 0.6, stop: null, note: 'onshore' } : { fit: 0.85, stop: null, note: 'breezy' };
+}
+
+// Returns { fit: 0..1, stop: reason or null, note: reason or null } for the worst hour.
+function windFit(spot, w) {
+  if (!w) return { fit: 0.9, stop: null, note: 'unknown' };
+  const worst = (w.hours || [w]).map((h) => hourFit(spot, h)).reduce((a, b) => (b.fit < a.fit ? b : a));
+  return w.partial && !worst.stop ? { fit: Math.min(worst.fit, 0.9), stop: null, note: 'unknown' } : worst;
+}
+
+// Straight line, not road distance.
+function kmBetween(a, b) {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+
+const iso = ({ y, m, d }) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+// 'fresh', 'old' (show, but marked) or 'gone' (hide). Age counts from the day of checking.
+function ageOf(data, kind, checked, date) {
+  const days = (Date.parse(iso(date)) - Date.parse(checked)) / 864e5, [old, gone] = data.keep[kind];
+  return days > gone ? 'gone' : days > old ? 'old' : 'fresh';
+}
+
+// The rule for a fish in a law zone. The fish itself carries the rule of the home zone, other
+// zones sit in `zones`. No rule known for a zone means null: never fall back on the home rule.
+function lawOf(data, fishId, zone) {
+  const fish = data.fish[fishId];
+  return zone === data.homeZone ? fish : (fish.zones && fish.zones[zone]) || null;
+}
+
+// `closed` has no end date and only a new release lifts it; `closedUntil` ends by itself.
+function isClosed(data, fishId, zone, date) {
+  const law = lawOf(data, fishId, zone);
+  return !law || law.closed === true || law.closedUntil >= iso(date);
+}
+
+// Limits age with the last check, and a rule with its own end date dies on that date.
+function limitAge(data, fishId, date, zone = data.homeZone) {
+  const { until } = lawOf(data, fishId, zone) || {};
+  return until && iso(date) > until ? 'gone' : ageOf(data, 'limits', data.rules.checked, date);
+}
+
+const level = (score) => (score >= 2.5 ? 3 : score >= 1.4 ? 2 : 1);
+
+// opts: { date, now, fish: 'any' or method id, eat: bool, forecasts: one per data.points or null,
+//         near: { lat, lon, km } or null }
+function choose(data, opts) {
+  const options = [];
+  const stops = {};
+  let far = null, inRange = 0, shut = false;
+  const chances = ageOf(data, 'chances', data.chancesChecked, opts.date);
+  for (const plan of data.plans) {
+    const spot = data.spots[plan.spot];
+    const method = data.methods[plan.method];
+    if (opts.fish !== 'any' && opts.fish !== plan.method) continue;
+    if (opts.eat && spot.noEat) continue;
+    // Only fish that are open in this zone; no trip for a catch that is closed altogether.
+    const fish = method.fish.filter((f) => !isClosed(data, f, spot.zone, opts.date));
+    if (!fish.length) { shut = true; continue; }
+    const km = opts.near ? kmBetween(opts.near, spot) : null;
+    if (km !== null && km > opts.near.km) { if (!far || km < far.km) far = { spot: plan.spot, km }; continue; }
+    inRange += 1;
+    if (spot.closedUntil && iso(opts.date) <= spot.closedUntil) { (stops[plan.spot] = stops[plan.spot] || []).push({ reason: 'closed', weather: null }); continue; }
+    for (const slot of slotsFor(opts.date, spot, opts.now + (km || 0) / ROAD * HOUR)) {
+      const forecast = opts.forecasts && opts.forecasts[spot.forecast];
+      const found = weatherIn(forecast, slot.from, slot.to);
+      const w = windFit(spot, found);
+      const weather = found && found.partial && !w.stop ? null : found;
+      // Bad weather soon after the slot: say when to be gone.
+      const later = weatherIn(forecast, slot.to, slot.to + 2 * HOUR), leave = !!later && !!windFit(spot, later).stop;
+      if (w.stop) { (stops[plan.spot] = stops[plan.spot] || []).push({ reason: w.stop, weather }); continue; }
+      const wet = weather && weather.rain > 3;
+      const score = plan.months[opts.date.m - 1] * method.slots[slot.id] * w.fit * (wet ? 0.85 : 1);
+      options.push({ ...plan, fish, km, slot, weather, note: w.note, leave, wet, score, level: chances === 'gone' ? null : Math.max(1, level(score) - (chances === 'old' ? 1 : 0)) });
+    }
+  }
+  options.sort((a, b) => b.score - a.score);
+  const main = options[0] || null;
+  // The backup never starts before the main plan. Later the same day is best, then another place at the same time.
+  const order = ['dawn', 'day', 'dusk'], at = (o) => order.indexOf(o.slot.id);
+  const later = main ? options.filter((o) => o.spot !== main.spot && at(o) >= at(main)) : [];
+  const other = later.filter((o) => o.method !== main.method);
+  const backup = other.find((o) => at(o) > at(main)) || other[0] || later[0] || null;
+  const open = new Set(options.map((o) => o.spot));
+  const avoid = Object.keys(stops).filter((id) => !open.has(id)).map((id) => ({ spot: id, ...stops[id][0] }));
+  return { main, backup, avoid, far, inRange, shut };
+}
+
+// Black bream may not even be kept near these spots from 1 August to 31 January.
+const breamClosed = (date) => date.m >= 8 || date.m === 1;
+
+// Applies the small update file to a copy of the bundled data. The file may refresh a shop or a
+// price, hide a shop, close a spot, and carry limits a person has read on the official pages:
+// new wording, and fish that may not be targeted until a date, for the home zone and for others
+// under `zones`. It can never open a spot, nor a fish that is bundled as closed.
+// Returns null if the file is not acceptable, then the caller keeps what it had.
+const SCHEMA = 1, APP = 2;
+function overlay(data, file, lastSeq, today) {
+  const known = (map, id) => Object.prototype.hasOwnProperty.call(map, id);
+  const day = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
+  const seen = (v) => day(v) && v <= iso(today);
+  const text = (v) => typeof v === 'string' && v.length > 0 && v.length < 120;
+  if (!file || file.schema !== SCHEMA || !Number.isInteger(file.seq) || file.seq < lastSeq || !Number.isInteger(file.minApp) || file.minApp > APP) return null;
+  const out = { ...data, shops: { ...data.shops }, items: { ...data.items }, spots: { ...data.spots } };
+  for (const [id, x] of Object.entries(file.shops || {})) {
+    // Unknown names belong to a newer app: skip them, or an old app would miss a closure.
+    if (!known(data.shops, id)) continue;
+    if (!x) return null;
+    if (x.hidden === true) { delete out.shops[id]; continue; }
+    if (!text(x.address) || !seen(x.checked)) return null;
+    // An older check in the file never replaces a newer bundled one.
+    if (x.checked >= data.shops[id].checked) out.shops[id] = { ...data.shops[id], address: x.address, checked: x.checked, sure: x.sure === true };
+  }
+  for (const [id, x] of Object.entries(file.prices || {})) {
+    if (!known(data.items, id) || (x && !known(data.shops, x.shop))) continue;
+    if (!x || typeof x.aud !== 'number' || !(x.aud > 0 && x.aud <= 200) || !seen(x.checked)) return null;
+    if (x.checked >= data.priceChecked) out.items[id] = { ...data.items[id], price: x.aud, shop: data.shops[x.shop].name, checked: x.checked };
+  }
+  if (file.closed !== undefined && !Array.isArray(file.closed)) return null;
+  for (const x of file.closed || []) {
+    if (!x || !day(x.until)) return null;
+    if (!known(data.spots, x.spot)) continue;
+    // The latest date wins, so a file can only make a closure longer.
+    const before = out.spots[x.spot].closedUntil;
+    if (!before || x.until > before) out.spots[x.spot] = { ...data.spots[x.spot], closedUntil: x.until };
+  }
+  if (file.limits !== undefined) {
+    const { checked, fish } = file.limits || {};
+    if (!seen(checked) || !fish || typeof fish !== 'object') return null;
+    // Wording read before the bundled check is out of date. A closure still counts: it only restricts.
+    const newer = checked >= data.rules.checked;
+    const words = (v) => typeof v === 'string' && v.length > 0 && v.length <= 300 && !/[<>&]/.test(v);
+    // One rule of one zone with the file applied, or null if the entry is not acceptable.
+    const rule = (old, x) => {
+      if (!x || (x.until !== undefined && !day(x.until)) || (x.closedUntil !== undefined && !day(x.closedUntil))) return null;
+      const next = { ...old };
+      if (x.en !== undefined || x.ru !== undefined) {
+        if (!words(x.en) || !words(x.ru)) return null;
+        // A bundled closure keeps its wording too, or the text could contradict it.
+        if (newer && !old.closed) {
+          next.limit = { en: x.en, ru: x.ru };
+          // An end date that had already passed at this check does not outlive the new wording.
+          next.until = x.until || (next.until >= checked ? next.until : undefined);
+        }
+      }
+      if (x.closedUntil) next.closedUntil = x.closedUntil;
+      return next;
+    };
+    out.fish = { ...data.fish };
+    for (const [id, x] of Object.entries(fish)) {
+      if (!known(data.fish, id)) continue;
+      const next = rule(data.fish[id], x);
+      if (!next) return null;
+      if (x.zones !== undefined) {
+        if (!x.zones || typeof x.zones !== 'object') return null;
+        next.zones = { ...next.zones };
+        for (const [zone, z] of Object.entries(x.zones)) {
+          if (!known(next.zones, zone)) continue;
+          next.zones[zone] = rule(next.zones[zone], z);
+          if (!next.zones[zone]) return null;
+        }
+      }
+      out.fish[id] = next;
+    }
+    if (newer) out.rules = { ...data.rules, checked };
+  }
+  return out;
+}
+
+if (typeof module !== 'undefined') module.exports = { choose, kmBetween, sun, localDate, addDays, windFit, weatherIn, slotsFor, breamClosed, ageOf, lawOf, isClosed, limitAge, overlay, iso, TZ };

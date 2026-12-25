@@ -1,0 +1,468 @@
+// Screen. Reads DATA, asks choose() for a plan, draws it. Everything stays on the phone.
+const UI = {
+  today: { en: 'Today', ru: 'Сегодня' }, tomorrow: { en: 'Tomorrow', ru: 'Завтра' },
+  whenQ: { en: 'When are you going?', ru: 'Когда едешь?' }, fishQ: { en: 'Who do you want to catch?', ru: 'Кого хочешь поймать?' },
+  any: { en: 'Anything that bites', ru: 'Хоть кого-нибудь' }, carp: { en: 'Carp', ru: 'Карпа' }, float: { en: 'Tommy ruff, garfish', ru: 'Томми-рафа, гарфиша' }, bottom: { en: 'Mullet, salmon trout', ru: 'Кефаль, сэлмон-траута' }, squid: { en: 'Squid', ru: 'Кальмара' },
+  here: { en: 'Near me', ru: 'Рядом со мной' }, km: { en: 'km', ru: 'км' }, away: { en: 'km away in a straight line', ru: 'км по прямой' },
+  finding: { en: 'Finding where you are...', ru: 'Определяю, где ты...' }, noGps: { en: 'Could not find where you are. Showing places around Goolwa, or choose a town.', ru: 'Не удалось определить, где ты. Показываю места вокруг Гулвы, или выбери город сам.' },
+  only: { en: 'For now the app knows 11 places: Goolwa to Victor Harbor, Milang, Rapid Bay and Port Noarlunga.', ru: 'Пока приложение знает 11 мест: от Гулвы до Виктор-Харбора, Миланг, Рапид-Бей и Порт-Ноарлангу.' },
+  eat: { en: 'I want to eat it', ru: 'Хочу съесть улов' },
+  chance: { 1: { en: 'Low chance', ru: 'Шанс низкий' }, 2: { en: 'Medium chance', ru: 'Шанс средний' }, 3: { en: 'High chance', ru: 'Шанс высокий' } },
+  map: { en: 'Open on the map', ru: 'Открыть на карте' },
+  buy: { en: 'Buy', ru: 'Купить' }, place: { en: 'Get to the place', ru: 'Доехать и встать' }, tie: { en: 'Tie the line', ru: 'Связать снасть' }, cast: { en: 'Cast', ru: 'Закинуть' }, work: { en: 'Work the bait', ru: 'Вести приманку' }, bite: { en: 'Wait and pull', ru: 'Дождаться и вытащить' }, keep: { en: 'Keep or let go', ru: 'Забрать или отпустить' },
+  cook: { en: 'Cook it', ru: 'Приготовить' }, need: { en: 'You need', ru: 'Понадобится' }, min: { en: 'min', ru: 'мин' },
+  fresh: { en: 'Keep the catch on ice or in the fridge, cook it today or tomorrow. Never eat fish you found dead or sick.', ru: 'Держи улов на льду или в холодильнике, готовь сегодня или завтра. Рыбу, найденную мёртвой или больной, не ешь.' },
+  
+  
+  tackle: { en: 'Tackle shops on the map', ru: 'Магазины снастей на карте' }, food: { en: 'Supermarkets on the map', ru: 'Супермаркеты на карте' }, 
+  total: { en: 'About, for the rest', ru: 'Примерно за остальное' }, 
+  knot: { en: 'One knot for everything', ru: 'Один узел на всё' },
+  k1: { en: 'Push 15-20 cm of line through the eye.', ru: 'Продень 15-20 см лески в ушко.' },
+  k2: { en: 'Wrap the loose end around the line 7 times.', ru: 'Обмотай свободный конец вокруг лески 7 раз.' },
+  k3: { en: 'Put the end through the small gap next to the eye.', ru: 'Просунь конец в маленькую петлю возле ушка.' },
+  k4: { en: 'A big loop has formed. Put the end through it.', ru: 'Получилась большая петля. Продень конец в неё.' },
+  k5: { en: 'Wet it with spit. Hold the hook with pliers. Pull the long line slowly until the wraps sit tight against the eye.', ru: 'Смочи слюной. Держи крючок плоскогубцами. Медленно тяни за длинную леску, пока витки не прижмутся к ушку.' },
+  k6: { en: 'Cut the loose end, leave 2 mm. Pull hard once by hand: if the knot slips, tie it again.', ru: 'Обрежь свободный конец, оставь 2 мм. Один раз сильно потяни рукой: узел пополз, значит, завяжи заново.' },
+  how: { en: 'How to cast', ru: 'Как закидывать' },
+  
+  check: { en: 'Look for signs when you arrive. If a sign says no fishing, the sign is right.', ru: 'На месте посмотри на таблички. Если написано, что ловить нельзя, верь табличке.' },
+  
+  bream: { en: 'Caught a black bream here? Put it back at once. Until 31 January you may not even have one with you.', ru: 'Попался лещ black bream? Сразу отпусти. До 31 января его нельзя даже держать при себе.' },
+  official: { en: 'Check official rules', ru: 'Проверить официальные правила' }, 
+  
+  
+  backup: { en: 'If that does not work out', ru: 'Если не сложится' }, first: { en: 'Back to the best plan', ru: 'Вернуться к лучшему плану' },
+  avoid: { en: 'Do not go there', ru: 'Туда не езди' },
+  shut: { en: 'Fishing for this is closed now. Choose another catch.', ru: 'Ловля этой рыбы сейчас запрещена. Выбери другой улов.' },
+  strong: { en: 'Wind too strong', ru: 'Слишком сильный ветер' }, onshore: { en: 'Wind blows straight in', ru: 'Ветер дует прямо в берег' }, severe: { en: 'Dangerous wind', ru: 'Опасный ветер' }, swell: { en: 'Big waves', ru: 'Большие волны' },
+  windy: { en: 'Windy: bites are harder to see. Hold the rod low.', ru: 'Ветрено: поклёвку видно хуже. Держи удочку низко.' }, breezy: { en: 'Some wind, still fine.', ru: 'Ветерок есть, ловить можно.' }, onshoreNote: { en: 'Wind blows towards you. If waves reach your feet, leave.', ru: 'Ветер в лицо. Если волна достаёт до ног, уходи.' },
+  unknown: { en: 'No forecast right now. If the wind is strong or waves are big, do not go.', ru: 'Прогноза сейчас нет. Если ветер сильный или волна большая, не езди.' },
+  swellNote: { en: 'Big waves at sea today. If they reach the deck or your feet, do not stay.', ru: 'Сегодня в море большие волны. Достают до настила или до ног: не оставайся.' },
+  leave: { en: 'Bad weather comes later. Be gone by', ru: 'Потом погода испортится. Уезжай не позже' },
+  asOf: { en: 'Forecast from', ru: 'Прогноз от' }, wave: { en: 'waves at sea up to', ru: 'волны в море до' }, metre: { en: 'm', ru: 'м' },
+  notSaved: { en: 'Could not save: no space on the phone, or saving is switched off.', ru: 'Не записалось: нет места на телефоне или запись отключена.' },
+  toPlace: { en: 'Next: the place', ru: 'Дальше: место' }, toTie: { en: 'Next: tie', ru: 'Дальше: связать' }, toCast: { en: 'Next: cast', ru: 'Дальше: закинуть' }, toWork: { en: 'Next: work the bait', ru: 'Дальше: вести приманку' }, toBite: { en: 'Next: wait and pull', ru: 'Дальше: вытащить' }, toKeep: { en: 'Next: keep or let go', ru: 'Дальше: что с уловом' }, toCook: { en: 'Next: cook', ru: 'Дальше: готовить' },
+  wet: { en: 'Rain expected, take a jacket.', ru: 'Будет дождь, возьми куртку.' },
+  wind: { en: 'wind', ru: 'ветер' }, gusts: { en: 'gusts', ru: 'порывы' }, kmh: { en: 'km/h', ru: 'км/ч' },
+  noneT: { en: 'Stay home', ru: 'Лучше не ехать' }, noneLate: { en: 'Too late to start on this day.', ru: 'На этот день уже поздно.' }, noneWind: { en: 'Wind or waves are too strong at every place that fits.', ru: 'Во всех подходящих местах слишком сильный ветер или волны.' }, better: { en: 'Better', ru: 'Лучше' },
+  logQ: { en: 'Been there? Did you catch anything?', ru: 'Съездил? Поймал?' }, yes: { en: 'Caught', ru: 'Поймал' }, no: { en: 'Nothing', ru: 'Пусто' }, notePh: { en: 'What, how many, what was different from the plan', ru: 'Кого, сколько, что оказалось не так, как в плане' }, saved: { en: 'Saved on this phone.', ru: 'Записано на этом телефоне.' }, trips: { en: 'Your trips with this plan', ru: 'Твои выезды по этому плану' }, of: { en: 'of', ru: 'из' },
+  foot: { en: 'Not an official government app. Chance is a judgement from guides and catch reports, not a promise. You decide if a place is safe on the day.', ru: 'Это не официальное приложение властей. Шанс оценён по руководствам и отчётам рыбаков, это не обещание. Безопасно ли на месте, решаешь ты.' },
+  weatherBy: { en: 'Weather', ru: 'Погода' },
+  what: { en: 'Where to go, when, and how to catch a fish, step by step.', ru: 'Куда ехать, когда и как поймать рыбу, шаг за шагом.' },
+  whereQ: { en: 'Where will you fish?', ru: 'Где будешь ловить?' },
+  hereBtn: { en: 'Where I am', ru: 'Там, где я сейчас' },
+  townBtn: { en: 'Choose a town', ru: 'Выбрать город' },
+  farQ: { en: 'How far can you go? Straight line', ru: 'Как далеко готов ехать? По прямой' },
+  change: { en: 'Change', ru: 'Изменить' },
+  done: { en: 'Show the plan', ru: 'Показать план' },
+  nothing: { en: 'Nothing within', ru: 'Ничего в пределах' },
+  nearest: { en: 'Nearest', ru: 'Ближайшее место' },
+  widen: { en: 'Look within', ru: 'Искать в пределах' },
+  buyHint: { en: 'Tick what you already have. Show the words in quotes to the shop assistant.', ru: 'Отметь, что уже есть. Слова в кавычках покажи продавцу.' },
+  live: { en: 'Addresses come from a web search, nobody called these shops. Call before you drive. Google Maps shows who is open now; on holidays hours may differ.', ru: 'Адреса найдены поиском, в эти магазины никто не звонил. Позвони, прежде чем ехать. Google Карты покажут, кто сейчас открыт; в праздники часы могут отличаться.' },
+  noPrice: { en: 'price?', ru: 'цена?' },
+  priceNote: { en: 'Prices found by web search, not checked in the shop. Seen', ru: 'Цены найдены поиском, в магазине не проверены. Дата' },
+  about: { en: 'about', ru: 'около' },
+  unpriced: { en: 'plus items without a price', ru: 'плюс то, что без цены' },
+  oldPrice: { en: 'Prices are more than a month old.', ru: 'Ценам больше месяца.' },
+  oldShop: { en: 'check it is still open', ru: 'проверь, работает ли ещё' },
+  tackleShops: { en: 'Fishing tackle', ru: 'Снасти' },
+  foodShops: { en: 'Bread and corn', ru: 'Хлеб и кукуруза' },
+  call: { en: 'Call', ru: 'Позвонить' },
+  drag: { en: 'Set the reel before the first cast: turn the front knob to the left to loosen, to the right to tighten. Line should slip out when you pull hard by hand. Then a big fish cannot snap it.', ru: 'Настрой катушку до первого заброса: переднюю ручку влево слабее, вправо туже. Леска должна поддаваться, если сильно потянуть рукой. Тогда крупная рыба её не порвёт.' },
+  land: { en: 'Do not lift a big fish by the line. Let it tire, slide it onto the bank; on a jetty walk it to the lowest place. Hold it in a wet towel and turn the hook out with pliers. Hook deep? Cut the line.', ru: 'Крупную рыбу за леску не поднимай. Дай ей устать и вытащи волоком на берег; на причале подведи к самому низкому месту. Держи мокрым полотенцем, крючок выверни плоскогубцами. Крючок глубоко? Обрежь леску.' },
+  waves: { en: 'Watch the water for 10 minutes first. Waves on the deck or at your feet: go home.', ru: 'Сначала 10 минут смотри на воду. Волны на настиле или у ног: уезжай.' },
+  riverDanger: { en: 'Look where you step: snakes, slippery bank.', ru: 'Смотри под ноги: змеи, скользкий берег.' },
+  stale: { en: 'Limits in the app are out of date and hidden. Do not keep this catch until you have checked the official rules.', ru: 'Лимиты в приложении устарели и скрыты. Не забирай этот улов, пока не проверишь официальные правила.' },
+  staleLaw: { en: 'General fishing rules in the app are out of date and hidden. Read the official ones.', ru: 'Общие правила ловли в приложении устарели и скрыты. Прочитай официальные.' },
+  oldRules: { en: 'These limits were checked more than a month ago. Look at the official rules too.', ru: 'Лимиты проверены больше месяца назад. Загляни и в официальные правила.' },
+  measure: { en: 'Measure to the end of the tail. Too small: back into the water at once.', ru: 'Меряй до конца хвоста. Маленькую сразу отпусти.' },
+  noEat: { en: 'Do not eat fish from this river: town water, quality unknown. Catch for fun, let it go at once. Introduced fish must not go back: carp, redfin, goldfish.', ru: 'Рыбу из этой реки не ешь: река городская, качество воды неизвестно. Лови для удовольствия и сразу отпускай. Завезённую рыбу отпускать нельзя: карпа, редфина, золотую рыбку.' },
+  above: { en: 'Seen from above, north is up.', ru: 'Вид сверху, север вверху.' },
+  image: { en: 'Image', ru: 'Снимок' },
+  unseen: { en: 'Nobody has checked this place on foot for the app yet. Tell it below how it went.', ru: 'Для приложения это место ещё никто не проверял ногами. Отметь внизу, как всё прошло.' },
+  oldSpot: { en: 'Information about this place is old. Obey the signs.', ru: 'Сведения об этом месте старые. Верь табличкам.' },
+  checkedOn: { en: 'Rules read', ru: 'Правила прочитаны' },
+  notices: { en: 'Temporary bans could not be checked.', ru: 'Временные запреты проверить не удалось.' },
+  g1: { en: 'Before you leave', ru: 'До выезда' },
+  g2: { en: 'At the water', ru: 'У воды' },
+  g3: { en: 'At home', ru: 'Дома' },
+  start: { en: 'Start: buy', ru: 'Начать: купить' },
+  route: { en: 'Route', ru: 'Маршрут' },
+  walk: { en: 'One step at a time', ru: 'По одному шагу' },
+  back: { en: 'Back', ru: 'Назад' },
+  next: { en: 'Next', ru: 'Дальше' },
+  close: { en: 'Close', ru: 'Закрыть' },
+  wrong: { en: 'Something went wrong', ru: 'Что-то пошло не так' },
+  wrongQ: { en: 'What went wrong?', ru: 'Что случилось?' },
+  strange: { en: 'Strange animal: caught or stung', ru: 'Незнакомое животное: попалось или укололо' },
+  strangeQ: { en: 'Who is it? Do not touch', ru: 'Кто это? Не трогай' },
+  letGo: { en: 'How to let it go', ru: 'Как отпустить рыбу' },
+  goOn: { en: 'Back to fishing', ru: 'Ловить дальше' },
+  undo: { en: 'Undo', ru: 'Отменить' },
+  also: { en: 'Take for this plan as well', ru: 'Для этого плана возьми ещё' },
+  strongSea: { en: 'Wind too strong for open water', ru: 'Ветер слишком сильный для открытой воды' },
+  holiday: { en: 'Public holiday on this day: shops may be closed or open late. Buy the day before.', ru: 'В этот день праздник: магазины могут быть закрыты или открыться позже. Купи всё накануне.' },
+  past: { en: 'Your last trips', ru: 'Твои последние выезды' },
+  closed: { en: 'Closed for now', ru: 'Временно закрыто' },
+  noChance: { en: 'Chance unknown: data is too old', ru: 'Шанс неизвестен: данные устарели' },
+};
+const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
+// Saved values may come from an older version or be damaged: anything unexpected becomes the default.
+const saved = (k, ok, d) => { const v = store.get(k, d); return ok(v) ? v : d; };
+const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const S = { lang: saved('lang', (v) => v === 'ru' || v === 'en', (navigator.language || 'en').startsWith('ru') ? 'ru' : 'en'), day: 0, fish: 'any', eat: false, swap: false, forecasts: null, place: saved('place', (v) => v === 'here' || (typeof v === 'string' && Object.keys(DATA.towns).includes(v)), null), km: saved('km', (v) => DATA.distances.includes(v), 40), here: null, gps: 'wait', got: saved('got', plain, {}), log: saved('log', (v) => Array.isArray(v) && v.every((x) => plain(x) && typeof x.plan === 'string'), []), draft: '', saved: false, open: {}, edit: false, towns: false, walk: null, help: null, stage: 0, key: null, at: 0, base: null };
+// Bundled data, or a copy with the last good update file applied.
+let D = DATA;
+const today = () => localDate(Date.now());
+const L = (o) => o[S.lang];
+const T = (k) => L(UI[k]);
+// Picture from above with labels. The credit is a condition of using it, see `views` in data.js.
+const aerial = (id) => {
+  const v = D.views[id], [w, h] = v.size, [cx, cy, rx, ry, turn] = v.area, pct = (n, of) => `${(n / of * 100).toFixed(1)}%`;
+  const lines = v.marks.filter((m) => m.at).map((m) => `<g class="${m.kind}"><path d="M${m.label}L${m.at}"/><circle cx="${m.at[0]}" cy="${m.at[1]}" r="${w / 95}"/></g>`).join('');
+  const labels = v.marks.map((m) => `<span class="${m.kind}" style="left:${pct(m.label[0], w)};top:${pct(m.label[1], h)}">${L(m)}</span>`).join('');
+  return `<figure class="aerial"><div><img src="img/${id}.jpg" width="${w}" height="${h}" alt=""><svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${turn} ${cx} ${cy})"/>${lines}</svg>${labels}</div>
+    <figcaption>${T('above')} Google Earth. ${T('image')}: ${v.by.startsWith('Google') ? '' : 'Google, '}${v.by}, ${v.date.split('-').reverse().join('.')}</figcaption></figure>`;
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const clock = (t) => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(Math.round(t / 6e5) * 6e5);
+const dayName = (n) => { if (n < 2) return T(n ? 'tomorrow' : 'today'); const d = addDays(localDate(Date.now()), n); const s = new Intl.DateTimeFormat(S.lang === 'ru' ? 'ru-RU' : 'en-AU', { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(d.y, d.m - 1, d.d)); return s[0].toUpperCase() + s.slice(1); };
+
+// A forecast older than 12 hours is not shown at all: no forecast is safer than a wrong one.
+const usable = () => (S.forecasts && Date.now() - S.at < 12 * HOUR ? S.forecasts : null);
+// Centre of the search. If the phone gives no position, Goolwa stands in and the screen says so.
+const centre = () => (S.place === 'here' ? S.here || D.towns.goolwa : D.towns[S.place]);
+const result = (day, more) => choose(D, { date: addDays(today(), day), now: Date.now(), fish: S.fish, eat: S.eat, forecasts: usable(), near: { ...centre(), km: S.km }, ...more });
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const windText = (w, calmWater) => `${T('wind')} ${w.wind}, ${T('gusts')} ${w.gust}\u00a0${T('kmh')}${w.wave && !calmWater ? `, ${T('wave')} ${String(w.wave).replace('.', S.lang === 'ru' ? ',' : '.')}\u00a0${T('metre')}` : ''}`;
+const nice = (day) => new Intl.DateTimeFormat(S.lang === 'ru' ? 'ru-RU' : 'en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(day));
+const maps = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+// Directions from where the phone is now; Google Maps picks the start itself.
+// `car` is the car park for a spot no road reaches.
+const directions = (spot) => `https://www.google.com/maps/dir/?api=1&destination=${spot.car || [spot.lat, spot.lon]}`;
+const link = (cls, href, text) => `<a class="${cls}" target="_blank" rel="noopener" href="${esc(href)}">${text}</a>`;
+// Plain Google Maps searches: no key, no cost, hours are always current and nothing is stored here.
+const shopSearch = (what) => maps(`${what} near ${S.place === 'here' && S.here ? 'me' : `${(S.place === 'here' ? D.towns.goolwa : D.towns[S.place]).name.en} SA`}`);
+// Units inside the pictures follow the language.
+const pic = (art) => (S.lang === 'ru' ? ART[art]().replace(/( ?\d) cm</g, '$1 см<').replace(/(\d) mm</g, '$1 мм<').replace(/(\d) s</g, '$1 с<').replace(/(\d) min</g, '$1 мин<') : ART[art]());
+const step = (art, text) => `<div class="step">${pic(art)}<p>${text}</p></div>`;
+// Place for a moving picture, filled by playFilms() after the page is drawn. `bare`: caption and step keys are outside.
+const filmBox = ([name, from, to], bare = false) => `<div data-film="${name}" data-from="${from}" data-to="${to}"${bare ? ' data-bare' : ''}></div>`;
+const whole = (name) => [name, 0, MOTION.films[name].steps.length - 1];
+const castFilm = (o) => { const m = D.methods[o.method]; return (m.throwAt && m.throwAt[D.spots[o.spot].scene]) || m.throw; };
+// `kept` are the films under an open help: they go on from the same frame.
+let films = [], kept = [];
+function playFilms() {
+  films = [...document.querySelectorAll('[data-film]')].map((box) => {
+    const d = box.dataset, id = [d.film, d.from, d.to, 'bare' in d, S.lang].join(), old = [...films, ...kept].find((x) => x.id === id);
+    return { id, player: MOTION.play(box, MOTION.films[d.film], S.lang, { from: +d.from, to: +d.to, bare: 'bare' in d, auto: 'bare' in d, was: old && old.state }) };
+  });
+}
+const chips = (name, list, cur) => `<div class="chips">${list.map(([v, t]) => `<button data-set="${name}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`;
+const chance = (n) => (n ? `<div class="chance"><i aria-hidden="true">${[1, 2, 3].map((i) => `<span class="${i <= n ? 'on' : ''}"></span>`).join('')}</i>${L(UI.chance[n])}</div>` : `<p>${T('noChance')}</p>`);
+const WARN = '<svg class="tri" viewBox="0 0 32 30" aria-hidden="true"><path d="M16 3L30 27H2Z" fill="#F2B632" stroke="#12312F" stroke-width="3" stroke-linejoin="round"/><path d="M16 11V18M16 22.5V23" stroke="#12312F" stroke-width="3.4" stroke-linecap="round"/></svg>';
+// A text may have another version for places where one of the fish is closed.
+const textFor = (x, o) => L(x.without && !o.fish.includes(x.without.fish) ? x.without : x);
+const fishNames = (o) => o.fish.map((f) => L(D.fish[f].name)).join(', ');
+const hours = (o) => `${clock(o.slot.from)}-${clock(o.slot.to)}`;
+const itemsOf = (o) => [...D.methods[o.method].items, ...(o.slot.id === 'dusk' ? ['torch'] : [])];
+const placeName = (k) => (k === 'here' ? T('here') : L(D.towns[k].name));
+
+const recipe = (r, o) => `<h3>${L(r.title)}, ${r.time} ${T('min')}</h3><p><b>${T('need')}:</b> ${L(r.need)}</p>${r.steps.map((s) => step(s.art, L(s))).join('')}<p class="note">${textFor(r.care, o)}</p><p>${T('fresh')}</p>`;
+
+// Steps with a picture, shared by the long page and by the one-step-at-a-time view.
+let shownPlan = null;
+function stepsOf(id) {
+  const m = D.methods[shownPlan.method], own = (list) => list.map((x) => [x.art, textFor(x, shownPlan), x.film]);
+  const each = ([name, from, to]) => MOTION.films[name].steps.slice(from, to + 1).map((x, i) => [null, L(x), [name, from + i, from + i]]);
+  // The bait goes on last, when everything is tied.
+  const bait = m.rig.filter((x) => x.art.startsWith('bait'));
+  if (id === 'tie') return [...own(m.rig.filter((x) => !bait.includes(x))), ...[1, 2, 3, 4, 5, 6].map((i) => [`knot${i}`, T(`k${i}`), ['knot', i - 1, i - 1]]), ['drag', T('drag')], ...own(bait)];
+  if (id === 'cast') return each(whole(castFilm(shownPlan)));
+  if (id === 'work') return each(m.work.film);
+  return [...own(m.bite), [shownPlan.method === 'squid' ? 'biteSquid' : 'land', m.land ? L(m.land) : T('land')]];
+}
+const helpButton = () => `<button class="line help" data-help>${T('wrong')}</button>`;
+const walkButton = (id) => `<button class="line" data-walk="${id}">${T('walk')}</button>`;
+
+function buyView(o) {
+  const list = itemsOf(o), age = (i) => ageOf(D, 'price', D.items[i].checked || D.priceChecked, today());
+  const price = (i) => (age(i) === 'gone' ? null : D.items[i].price);
+  const left = list.filter((i) => !S.got[i] && D.items[i].ask);
+  const sum = left.reduce((a, i) => a + (price(i) || 0), 0);
+  const from = D.spots[o.spot];
+  const near = (kind) => Object.values(D.shops).filter((x) => x.kind === kind && ageOf(D, 'address', x.checked, today()) !== 'gone').sort((a, b) => kmBetween(from, D.towns[a.town]) - kmBetween(from, D.towns[b.town])).slice(0, 3);
+  const shop = (x) => `<li><b>${esc(x.name)}</b>${link('', maps(`${x.name}, ${x.address} SA`), esc(x.address))}${x.phone ? `<a href="tel:${x.phone.replace(/ /g, '')}">${T('call')}: ${x.phone}</a>` : ''}${ageOf(D, 'address', x.checked, today()) === 'old' ? `<span>${T('oldShop')}</span>` : ''}</li>`;
+  const shops = (kind, title, search, button) => `<h3>${T(title)}</h3><ul class="shops">${near(kind).map(shop).join('')}</ul>${link('line', shopSearch(search), T(button))}`;
+  const day = addDays(today(), S.day), holiday = ['1-1', '1-26', '4-25', '12-25', '12-26'].includes(`${day.m}-${day.d}`);
+  return `${holiday ? `<p class="note">${T('holiday')}</p>` : ''}<p>${T('buyHint')}</p><div class="buy">${list.map((i) => { const x = D.items[i], $ = price(i); return `<label><input type="checkbox" data-got="${i}" ${S.got[i] ? 'checked' : ''}><div class="${S.got[i] ? 'got' : ''}">${L(x.name)}${x.ask ? `<em>"${x.ask}"${x.shop && $ ? `, ${esc(x.shop)}` : ''}</em>` : ''}</div><div class="price">${!x.ask ? '' : $ ? `$${Number.isInteger($) ? $ : $.toFixed(2)}` : T('noPrice')}</div></label>`; }).join('')}</div>
+    ${sum ? `<p class="total"><span>${T('total')}${left.some((i) => !price(i)) ? `, ${T('unpriced')}` : ''}</span><span>$${Math.round(sum)}</span></p><p>${T('priceNote')}: ${nice(D.priceChecked)}.${left.some((i) => age(i) === 'old') ? ` ${T('oldPrice')}` : ''}</p>` : ''}
+    ${shops('tackle', 'tackleShops', 'fishing tackle shop', 'tackle')}${list.some((i) => D.items[i].kind === 'food') ? shops('food', 'foodShops', 'supermarket', 'food') : ''}<p>${T('live')}</p>`;
+}
+
+function keepView(o, date) {
+  const m = D.methods[o.method], spot = D.spots[o.spot], zone = spot.zone, ages = m.fish.map((f) => limitAge(D, f, date, zone)), lawAge = ageOf(D, 'limits', D.rules.checked, date);
+  // Carp has no limit to go stale: it must never go back, whatever the date.
+  // The same goes for a fish that is closed here.
+  const shutHere = (f) => isClosed(D, f, zone, date), show = (f, i) => f === 'carp' || shutHere(f) || ages[i] !== 'gone';
+  const limit = (f) => { const law = lawOf(D, f, zone); return law ? L(law.limit) : T('stale'); };
+  return `${spot.bream && breamClosed(date) ? `<p class="note">${T('bream')}</p>` : ''}<p>${L(m.keep)}</p>
+    ${m.fish.map((f, i) => `<div class="step">${ART[D.fish[f].art]()}<p><b>${L(D.fish[f].name)}.</b> ${L(D.fish[f].look)}</p>${show(f, i) ? `<p${shutHere(f) ? ' class="note"' : ''}>${esc(limit(f))}</p>` : `<p class="note">${T('stale')}</p>`}</div>`).join('')}
+    ${m.fish.some((f, i) => f !== 'carp' && ages[i] === 'old') ? `<p class="note">${T('oldRules')}</p>` : ''}${['carp', 'squid'].includes(o.method) ? '' : `<p>${T('measure')}</p>`}
+    ${lawAge === 'gone' ? `<p class="note">${T('staleLaw')}</p>` : lawAge === 'old' && !ages.includes('old') ? `<p class="note">${T('oldRules')}</p>` : ''}${D.rules.general.filter((g) => !g.law || lawAge !== 'gone').map((g) => `<p>${L(g)}</p>`).join('')}<p>${T('checkedOn')}: ${nice(D.rules.checked)}. ${T('notices')}</p>${link('line', D.rules.officialUrl, T('official'))}`;
+}
+
+function planView(o, date) {
+  shownPlan = o;
+  const spot = D.spots[o.spot], m = D.methods[o.method], trips = S.log.filter((x) => x.plan === `${o.spot}/${o.method}`);
+  const note = { onshore: 'onshoreNote', swell: 'swellNote' }[o.note] || o.note, access = ageOf(D, 'access', D.accessChecked, today());
+  const tip = ['windy', 'breezy'].includes(note);
+  const thumbs = { buy: m.rig[m.rig.length - 1].art, place: `spot_${o.spot}`, tie: 'knot2', cast: 'cast4', work: m.work.art, bite: m.bite[0].art, keep: D.fish[o.fish[0]].art, cook: D.recipes[o.method].steps[0].art };
+  const sec = (id, body) => `<details data-id="${id}" ${S.open[id] ? 'open' : ''}><summary><i class="thumb" aria-hidden="true">${ART[thumbs[id]]()}</i>${T(id)}</summary><div class="body">${body}</div></details>`;
+  const pics = (id) => stepsOf(id).map(([a, t, film]) => (film ? `<div class="step"><p>${t}</p>${filmBox(film)}</div>` : step(a, t))).join('');
+  const rigs = m.rig.filter((x) => !x.art.startsWith('bait')).length, tie = stepsOf('tie');
+  return `<article class="plan"><div class="head"><h1>${L(spot.name)}</h1>
+      <p class="when">${hours(o)}<small>${dayName(S.day)}, ${Math.max(1, Math.round(o.km))} ${T('away')}</small></p>
+      ${chance(o.level)}
+      <p class="note danger">${WARN}<span>${T(spot.sheltered ? 'riverDanger' : 'waves')}${note && !tip ? ` ${T(note)}` : ''}${o.leave ? ` ${T('leave')} ${clock(o.slot.to)}.` : ''}${access === 'fresh' ? '' : ` ${T('oldSpot')}`}</span></p>
+      ${spot.noGo ? `<p class="note danger">${WARN}<span>${L(spot.noGo)}</span></p>` : ''}
+      ${o.weather || tip || o.wet ? `<p>${[o.weather ? `${cap(windText(o.weather, spot.sheltered))}.` : '', tip ? T(note) : '', o.wet ? T('wet') : '', o.weather ? `${T('asOf')} ${clock(S.at)}.` : ''].filter(Boolean).join(' ')}</p>` : ''}</div>
+    ${ART[D.fish[o.fish[0]].art]()}
+    <div class="head"><h2>${fishNames(o)}</h2><p>${L(o.why || m.why)}</p>${trips.length ? `<p>${T('trips')}: ${trips.filter((x) => x.ok).length} ${T('of')} ${trips.length}</p>` : ''}</div>
+    <h2 class="group">${T('g1')}</h2>
+    ${sec('buy', buyView(o))}
+    ${sec('place', `${aerial(o.spot)}${spot.noGo ? `<p class="note">${L(spot.noGo)}</p>` : ''}<p>${L(spot.stand)}</p><p>${L(spot.parking)}</p>${spot.warn.map((w) => `<p class="note">${L(w)}</p>`).join('')}<p>${T('check')}</p><p>${T('unseen')}</p>`)}
+    <h2 class="group">${T('g2')}</h2>
+    ${sec('tie', `${walkButton('tie')}${tie.slice(0, rigs).map(([a, t]) => step(a, t)).join('')}<h3>${T('knot')}</h3>${filmBox(whole('knot'))}${tie.slice(rigs).map(([a, t]) => step(a, t)).join('')}${helpButton()}`)}
+    ${sec('cast', `<p>${L((m.castAt && m.castAt[spot.scene]) || m.cast)}</p><h3>${T('how')}</h3>${walkButton('cast')}${filmBox(whole(castFilm(o)))}${helpButton()}`)}
+    ${sec('work', `${walkButton('work')}${filmBox(m.work.film)}${helpButton()}`)}
+    ${sec('bite', `${walkButton('bite')}${helpButton()}${pics('bite')}<p>${L(m.after)}</p>`)}
+    ${sec('keep', `<button class="line" data-help="release">${T('letGo')}</button>${helpButton()}${keepView(o, date)}`)}
+    <h2 class="group">${T('g3')}</h2>
+    ${sec('cook', spot.noEat ? `<p class="note">${T('noEat')}</p>` : recipe(D.recipes[o.method], o))}
+  </article>`;
+}
+const whyNot = (a) => (a.reason === 'strong' && !D.spots[a.spot].sheltered ? 'strongSea' : a.reason);
+const past = () => S.log.slice(-5).reverse().map((x) => { const [spot] = x.plan.split('/'), t = Date.parse(x.at); return `<li><b>${D.spots[spot] ? L(D.spots[spot].name) : ''}</b><span>${Number.isNaN(t) ? '' : `${nice(iso(localDate(t)))}, `}${T(x.ok ? 'yes' : 'no').toLowerCase()}</span>${x.note ? `<span>${esc(x.note)}</span>` : ''}</li>`; }).join('');
+// What the main button opens next, in the order of a real trip.
+const stages = (o) => [['buy', 'start'], ['place', 'toPlace'], ['tie', 'toTie'], ['cast', 'toCast'], ['work', 'toWork'], ['bite', 'toBite'], ['keep', 'toKeep'], ...(D.spots[o.spot].noEat ? [] : [['cook', 'toCook']])];
+const logView = (o) => `<section class="side"><div class="log"><h2>${T('logQ')}</h2>${S.saved ? `<p role="status">${T(S.saved === 'no' ? 'notSaved' : 'saved')}</p><button class="line" data-undo>${T('undo')}</button>` : `<textarea id="note" aria-label="${T('notePh')}" placeholder="${T('notePh')}">${esc(S.draft)}</textarea><div class="two"><button data-log="1" data-plan="${o.spot}/${o.method}">${T('yes')}</button><button data-log="0" data-plan="${o.spot}/${o.method}">${T('no')}</button></div>`}${S.log.length ? `<h3>${T('past')}</h3><ul class="avoid">${past()}</ul>` : ''}</div></section>`;
+
+function noneView(r) {
+  if (r.shut && !r.inRange && !r.far) return `<article class="plan stop"><div class="head"><h1>${T('noneT')}</h1><p>${T('shut')}</p><button class="go" data-edit>${T('change')}</button></div></article>`;
+  if (r.far && !r.inRange) {
+    const wide = D.distances.find((k) => k >= r.far.km);
+    return `<article class="plan"><div class="head"><h1>${T('nothing')} ${S.km} ${T('km')}</h1><p>${T('nearest')}: ${L(D.spots[r.far.spot].name)}, ${Math.ceil(r.far.km)} ${T('km')}.</p>${wide ? `<button class="go" data-set="km" data-v="${wide}">${T('widen')} ${wide} ${T('km')}</button>` : `<button class="go" data-edit>${T('townBtn')}</button>`}<p>${T('only')}</p></div></article>`;
+  }
+  const next = [0, 1, 2].filter((d) => d !== S.day).map((d) => ({ d, r: result(d) })).filter((x) => x.r.main).sort((a, b) => b.r.main.score - a.r.main.score)[0];
+  return `<article class="plan stop">${r.avoid.some((x) => x.reason !== 'closed') ? ART.storm() : ''}<div class="head"><h1>${T('noneT')}</h1><p>${T(!r.avoid.length ? 'noneLate' : r.avoid.every((x) => x.reason === 'closed') ? 'closed' : 'noneWind')}</p>${next ? `<button class="go" data-set="day" data-v="${next.d}">${T('better')}: ${dayName(next.d).toLowerCase()}</button>` : ''}</div></article>`;
+}
+
+const townChips = () => chips('place', Object.keys(D.towns).map((k) => [k, placeName(k)]), S.place);
+const langButton = () => `<button class="lang" data-lang>${S.lang === 'ru' ? 'English' : 'Русский'}</button>`;
+const welcome = () => `<main class="welcome"><p class="brand">Hook Today</p>${ART.spot_goolwa()}<p>${T('what')}</p><h1>${T('whereQ')}</h1><button class="go" data-set="place" data-v="here">${T('hereBtn')}</button>${S.towns ? townChips() : `<button class="line" data-towns>${T('townBtn')}</button>`}${langButton()}<p class="small">${T('only')}</p></main>`;
+const askView = () => `<section class="ask"><div><p>${T('whenQ')}</p>${chips('day', [0, 1, 2].map((n) => [n, dayName(n)]), S.day)}</div>
+    <div><p>${T('whereQ')}</p>${chips('place', ['here', ...Object.keys(D.towns)].map((k) => [k, placeName(k)]), S.place)}</div>
+    <div><p>${T('farQ')}</p>${chips('km', D.distances.map((k) => [k, `${k} ${T('km')}`]), S.km)}</div>
+    <div><p>${T('fishQ')}</p>${chips('fish', ['any', 'carp', 'float', 'bottom', 'squid'].map((f) => [f, T(f)]), S.fish)}</div>
+    ${chips('eat', [['toggle', T('eat')]], S.eat ? 'toggle' : '')}
+    <button class="go" data-edit>${T('done')}</button>${langButton()}</section>`;
+
+const stageOf = (id) => stages(shownPlan).findIndex(([k]) => k === id);
+// Leaves the step view at the section it came from, with the next section on the main button.
+function showStage(i) {
+  const list = stages(shownPlan), id = list[i][0];
+  S.walk = null; S.open = { [id]: true }; S.stage = (i + 1) % list.length;
+  draw();
+  document.querySelector(`[data-id=${id}]`).scrollIntoView();
+}
+const stepBody = (art, text, film, out = '') => (film ? `<p>${text}</p>${out}${filmBox(film, true)}` : `${pic(art)}${out}<p>${text}</p>`);
+// Help stands over the step view or the page and returns to the same place. `id` is empty while the list is shown.
+function helpView() {
+  const top = (title) => `<div class="walktop"><b>${title}</b><button class="lang" data-close>${T('close')}</button></div>`;
+  const known = Object.entries(D.troubles).filter(([, x]) => !x.alone && (!x.only || x.only === shownPlan.method) && !(x.not || []).includes(shownPlan.method)), kin = known.filter(([, x]) => x.kin);
+  const row = ([id, x]) => `<button class="line" data-trouble="${id}">${L((shownPlan.method === 'squid' && x.nameSquid) || x.name)}</button>`;
+  if (S.help.id === 'strange') return `<div class="walk">${top(T('strangeQ'))}${kin.map(([id, { name, kin: face }]) => `<button class="line kin" data-trouble="${id}">${Array.isArray(face) ? `<svg viewBox="${face[2]}" aria-hidden="true">${MOTION.films[face[0]].draw(face[1], S.lang)}</svg>` : ART[face]()}${L(name)}</button>`).join('')}<div class="bar"><button class="line" data-go="-1">${T('back')}</button></div></div>`;
+  if (!S.help.id) { const [first, ...rest] = known.filter(([, x]) => !x.kin); return `<div class="walk">${top(T('wrongQ'))}${row(first)}${kin.length ? `<button class="line" data-trouble="strange">${T('strange')}</button>` : ''}${rest.map(row).join('')}</div>`; }
+  const { short, steps, free, freeSquid, films: bank = [], squid } = D.troubles[S.help.id], raw = steps[S.help.i], x = shownPlan.method === 'carp' ? { ...raw, ...raw.carp } : raw, last = S.help.i === steps.length - 1;
+  const deck = ['jetty', 'causeway'].includes(D.spots[shownPlan.spot].scene), name = ((shownPlan.method === 'squid' && squid) || bank)[deck ? 1 : 0], film = x.art ? null : [name, x.film, x.film];
+  return `<div class="walk">${top(`${L(short)}, ${S.help.i + 1} / ${steps.length}`)}<div class="prog" aria-hidden="true">${steps.map((_, i) => `<i class="${i <= S.help.i ? 'on' : ''}"></i>`).join('')}</div>${stepBody(x.art, L(x.en ? x : MOTION.films[name].steps[x.film]), film, x.tel ? `<a class="line" href="tel:${x.tel.replace(/ /g, '')}">${L(x.telFor)}: ${x.tel.replace(/ /g, '\u00a0')}</a>` : x.jump ? `<button class="line help" data-jump="${x.jump.to}">${L(x.jump)}</button>` : x.free ? `<button class="line help" data-close>${L((shownPlan.method === 'squid' && freeSquid) || free)}</button>` : '')}<div class="bar"><button class="line" data-go="-1">${T('back')}</button><button class="go" data-go="1">${T(!last ? 'next' : D.troubles[S.help.id].kin || ['finger', 'release'].includes(S.help.id) ? 'close' : 'goOn')}</button></div></div>`;
+}
+// The page under the help: a second fast tap must not press it. Turned phone: old scroll is wrong, find the button.
+let closedAt = -400;
+function closeHelp() {
+  const { y, w, from, sec } = S.help;
+  closedAt = performance.now(); S.help = null; draw();
+  const b = w !== innerWidth && document.querySelector(`${sec ? `[data-id="${sec}"] ` : ''}[data-help="${from}"]`);
+  if (b) b.scrollIntoView({ block: 'center' }); else scrollTo(0, y);
+}
+// One level up: card, list of animals, list of troubles, page.
+function upHelp() {
+  const { id } = S.help, x = D.troubles[id];
+  if (!id || (x && x.alone)) { closeHelp(); return; }
+  S.help = { ...S.help, id: x && x.kin ? 'strange' : null, i: 0 }; draw(); scrollTo(0, 0);
+}
+function walkView() {
+  const list = stepsOf(S.walk.id), [art, text, film] = list[S.walk.i], last = S.walk.i === list.length - 1;
+  return `<div class="walk"><div class="walktop"><b>${T(S.walk.id)}, ${S.walk.i + 1} / ${list.length}</b><button class="lang" data-close>${T('close')}</button></div><div class="prog" aria-hidden="true">${list.map((_, i) => `<i class="${i <= S.walk.i ? 'on' : ''}"></i>`).join('')}</div>${stepBody(art, text, film)}${helpButton()}<div class="bar"><button class="line" data-go="-1" ${S.walk.i ? '' : 'disabled'}>${T('back')}</button><button class="go" data-go="1">${T(last ? stages(shownPlan)[stageOf(S.walk.id) + 1][1] : 'next')}</button></div></div>`;
+}
+
+function draw() {
+  for (const x of films) x.state = x.player.stop();
+  paint();
+  playFilms();
+  if (!S.help) kept = [];
+}
+function paint() {
+  document.documentElement.lang = S.lang;
+  const app = document.getElementById('app');
+  if (!S.place) { app.innerHTML = welcome(); return; }
+  if (S.help) { app.innerHTML = helpView(); return; }
+  if (S.walk) { app.innerHTML = walkView(); return; }
+  const r = result(S.day), date = addDays(today(), S.day);
+  const shown = S.swap && r.backup ? r.backup : r.main, other = S.swap ? r.main : r.backup;
+  // Another plan, for example after fresh weather: its steps start from the beginning.
+  const key = shown ? `${shown.spot}/${shown.method}` : null;
+  if (key !== S.key) { S.key = key; S.stage = 0; }
+  const extra = other && shown ? itemsOf(other).filter((i) => !itemsOf(shown).includes(i)) : [];
+  app.innerHTML = `<button class="summary" data-edit aria-expanded="${S.edit}"><span>${dayName(S.day)} · ${placeName(S.place)}, ${S.km}\u00a0${T('km')}${S.fish === 'any' ? '' : ` · ${T(S.fish)}`}</span><b>${T(S.edit ? 'close' : 'change')}</b></button>
+    ${S.edit ? askView() : ''}${S.place === 'here' && S.gps !== 'ok' ? `<p class="note" role="status">${T(S.gps === 'wait' ? 'finding' : 'noGps')}</p>` : ''}
+    <main>${shown ? planView(shown, date) : noneView(r)}
+    ${other ? `<section class="side"><h2>${T(S.swap ? 'first' : 'backup')}</h2><button class="other" data-swap><b>${L(D.spots[other.spot].name)}</b><span>${hours(other)}, ${fishNames(other)}</span>${other.level ? chance(other.level) : ''}${extra.length ? `<span>${T('also')}: ${extra.map((i) => L(D.items[i].name).toLowerCase()).join('; ')}</span>` : ''}</button></section>` : ''}
+    ${shown ? logView(shown) : ''}
+    ${r.avoid.length ? `<section class="side"><h2>${T('avoid')}</h2><ul class="avoid">${[...new Set(r.avoid.map(whyNot))].map((why) => { const same = r.avoid.filter((a) => whyNot(a) === why), w = same.map((a) => a.weather).filter(Boolean).sort((a, b) => b.gust - a.gust)[0]; return `<li><b>${T(why)}</b>${w ? `<span>${cap(windText(w, same.every((a) => D.spots[a.spot].sheltered)))}</span>` : ''}${same.map((a) => `<span>${L(D.spots[a.spot].name)}</span>`).join('')}</li>`; }).join('')}</ul></section>` : ''}</main>
+    <footer class="foot"><p>${T('foot')}</p><p>${T('weatherBy')}: ${link('', 'https://open-meteo.com/', 'Open-Meteo')}, CC BY 4.0</p><p>Hook Today ${VERSION.name}</p></footer>
+    ${shown && !S.edit ? `<nav class="bar">${link('line', directions(D.spots[shown.spot]), T('route'))}<button class="go" data-start>${T(stages(shown)[S.stage][1])}</button></nav>` : ''}`;
+}
+
+function set(k, v) {
+  if (k === 'eat') S.eat = !S.eat; else S[k] = k === 'day' || k === 'km' ? +v : v;
+  if (k === 'place' || k === 'km') store.set(k, S[k]);
+  if (k === 'day' || k === 'fish') store.set('pick', { day: iso(addDays(today(), S.day)), fish: S.fish });
+  if (k === 'place' && v === 'here') locate();
+  if (k === 'place') S.towns = false;
+  S.swap = false; S.saved = false; S.open = {}; S.stage = 0;
+  draw();
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || performance.now() - closedAt < 400) return;
+  const d = b.dataset;
+  if ('lang' in d) { S.lang = S.lang === 'ru' ? 'en' : 'ru'; store.set('lang', S.lang); }
+  else if ('swap' in d) { S.swap = !S.swap; S.open = {}; S.stage = 0; S.saved = false; scrollTo(0, 0); }
+  else if ('towns' in d) S.towns = true;
+  else if ('edit' in d) { S.edit = !S.edit; scrollTo(0, 0); }
+  else if ('start' in d) { showStage(S.stage); return; }
+  else if (d.walk) { S.walk = { id: d.walk, i: 0 }; scrollTo(0, 0); }
+  else if ('help' in d) { S.help = { y: scrollY, w: innerWidth, from: d.help, sec: b.closest('details')?.dataset.id, id: d.help || null, i: 0 }; kept = films; draw(); scrollTo(0, 0); return; }
+  else if (d.trouble) { S.help.id = d.trouble; S.help.i = 0; scrollTo(0, 0); }
+  else if (d.jump) { S.help.i = +d.jump; scrollTo(0, 0); }
+  else if (d.go && S.help) {
+    S.help.i += +d.go; scrollTo(0, 0);
+    if (S.help.i < 0) { upHelp(); return; }
+    else if (!D.troubles[S.help.id].steps[S.help.i]) { closeHelp(); return; }
+  }
+  else if (d.go) {
+    S.walk.i += +d.go; scrollTo(0, 0);
+    if (!stepsOf(S.walk.id)[S.walk.i]) {
+      const i = stageOf(S.walk.id) + 1, id = stages(shownPlan)[i][0];
+      // Tying, casting, working the bait and waiting run on as one walk; after that the page takes over.
+      if (['cast', 'work', 'bite'].includes(id)) { S.walk = { id, i: 0 }; S.stage = i + 1; } else { showStage(i); return; }
+    }
+  }
+  else if ('close' in d && S.help) { closeHelp(); return; }
+  else if ('close' in d) { showStage(stageOf(S.walk.id)); return; }
+  else if ('undo' in d) { S.draft = S.log.pop().note || ''; store.set('log', S.log); S.saved = false; }
+  else if (d.log) { S.log.push({ at: new Date().toISOString(), plan: d.plan, ok: d.log === '1', note: S.draft }); S.saved = store.set('log', S.log) ? true : 'no'; if (S.saved === true) S.draft = ''; }
+  else if (d.set) { set(d.set, d.v); return; }
+  else return;
+  draw();
+});
+document.addEventListener('change', (e) => { const i = e.target.dataset.got; if (!i) return; S.got[i] = e.target.checked; store.set('got', S.got); draw(); });
+document.addEventListener('input', (e) => { if (e.target.id === 'note') S.draft = e.target.value; });
+document.addEventListener('toggle', (e) => { if (e.target.dataset && e.target.dataset.id) S.open[e.target.dataset.id] = e.target.open; }, true);
+
+// Position is used on the phone only and is never stored or sent.
+function locate() {
+  if (!navigator.geolocation) { S.gps = 'no'; return; }
+  if (!S.here) S.gps = 'wait';
+  navigator.geolocation.getCurrentPosition(
+    ({ coords }) => { S.here = { lat: coords.latitude, lon: coords.longitude }; S.gps = 'ok'; redraw(); },
+    () => { if (!S.here) S.gps = 'no'; redraw(); },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60e3 },
+  );
+}
+
+// One forecast per entry of `points` in data.js. Times are requested in UTC.
+const COLS = ['wind', 'gust', 'dir', 'rain'];
+const goodWeather = (d) => Array.isArray(d) && d.length === DATA.points.length && d.every((f) => plain(f) && Array.isArray(f.time) && f.time.length > 0 && f.time.every(Number.isFinite) && COLS.every((c) => Array.isArray(f[c]) && f[c].length === f.time.length) && (f.wave == null || (Array.isArray(f.wave) && f.wave.length === f.time.length)));
+async function getJson(url) { const res = await fetch(url, { cache: 'no-cache', ...(AbortSignal.timeout ? { signal: AbortSignal.timeout(15000) } : {}) }); if (!res.ok) throw new Error(res.status); return res.json(); }
+async function loadWeather() {
+  const old = store.get('weather', null);
+  if (!S.forecasts && plain(old) && goodWeather(old.data) && Number.isFinite(old.at) && old.at <= Date.now()) { S.forecasts = old.data; S.at = old.at; redraw(); }
+  try {
+    const places = DATA.points, at = places.filter((x) => x.wave), list = (from, f) => from.map(f).join(',');
+    const waves = getJson(`https://marine-api.open-meteo.com/v1/marine?latitude=${list(at, (x) => x.wave[0])}&longitude=${list(at, (x) => x.wave[1])}&hourly=wave_height&timezone=UTC&timeformat=unixtime&forecast_days=4`).catch(() => null);
+    const wind = await getJson(`https://api.open-meteo.com/v1/forecast?latitude=${list(places, (x) => x.lat)}&longitude=${list(places, (x) => x.lon)}&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation&timezone=UTC&timeformat=unixtime&forecast_days=4`);
+    const sea = await waves;
+    const data = wind.map(({ hourly: h }, i) => {
+      const k = at.indexOf(places[i]), w = sea && sea[k] && sea[k].hourly, wave = w && Array.isArray(w.time) && Array.isArray(w.wave_height) ? h.time.map((t) => w.wave_height[w.time.indexOf(t)] ?? null) : null;
+      return { time: h.time.map((t) => t * 1000), wind: h.wind_speed_10m, gust: h.wind_gusts_10m, dir: h.wind_direction_10m, rain: h.precipitation, wave };
+    });
+    if (!goodWeather(data)) return;
+    S.forecasts = data; S.at = Date.now(); store.set('weather', { at: S.at, data }); redraw();
+  } catch { /* offline or broken answer: keep the last forecast while it is young enough */ }
+}
+// Redraws that nobody asked for wait while a note is being typed.
+function redraw() { if (!document.activeElement || document.activeElement.id !== 'note') draw(); }
+// The app may stay open for days: follow the calendar and fetch the weather again.
+function wake() {
+  if (document.hidden) return;
+  const now = Date.UTC(today().y, today().m - 1, today().d) / 864e5;
+  if (S.base !== null && now !== S.base) { S.day = Math.max(0, S.day - (now - S.base)); S.saved = false; }
+  S.base = now;
+  redraw();
+  if (Date.now() - S.at > HOUR) loadWeather();
+  loadUpdate();
+}
+document.addEventListener('visibilitychange', wake);
+setInterval(wake, 10 * 60e3);
+// Android back button, called by the shell. Returns false when there is nothing left to close.
+function goBack() {
+  if (S.help) { upHelp(); return true; }
+  if (S.walk) { showStage(stageOf(S.walk.id)); return true; }
+  else if (S.edit) S.edit = false;
+  else if (!S.place && S.towns) S.towns = false;
+  else if (S.swap) { S.swap = false; S.stage = 0; S.open = {}; }
+  else if (S.place && Object.values(S.open).some(Boolean)) { S.open = {}; S.stage = 0; scrollTo(0, 0); }
+  else return false;
+  draw();
+  return true;
+}
+// Optional update file: may refresh shops and prices, hide a shop or close a spot, see overlay().
+// Published from the public repository socproof/hook-today. Nothing about the user is sent.
+const UPDATE_URL = 'https://socproof.github.io/hook-today/update.json';
+function useUpdate(file, lastSeq) { const next = overlay(DATA, file, lastSeq, today()); if (next) D = next; return !!next; }
+async function loadUpdate() {
+  if (!UPDATE_URL) return;
+  let old = store.get('update', null);
+  if (!plain(old) || !plain(old.file) || !Number.isFinite(old.at)) old = null;
+  if (old && D === DATA) { useUpdate(old.file, 0); redraw(); }
+  if (old && Date.now() - old.at < 24 * HOUR) return;
+  try {
+    const file = await getJson(UPDATE_URL);
+    if (useUpdate(file, old ? old.file.seq : 0)) { store.set('update', { at: Date.now(), file }); redraw(); }
+  } catch { /* offline or broken file: keep what we have */ }
+}
+// Day and fish chosen earlier still count after a restart, as long as the day has not passed.
+const pick = store.get('pick', null);
+if (plain(pick)) {
+  const n = [0, 1, 2].find((d) => iso(addDays(today(), d)) === pick.day);
+  if (n !== undefined) { S.day = n; if (Object.keys(DATA.methods).includes(pick.fish)) S.fish = pick.fish; }
+}
+// The keyboard shrinks the page: keep the note in sight.
+addEventListener('resize', () => { if (document.activeElement && document.activeElement.id === 'note') document.activeElement.scrollIntoView({ block: 'center' }); });
+if (S.place === 'here') locate();
+draw();
+wake();
