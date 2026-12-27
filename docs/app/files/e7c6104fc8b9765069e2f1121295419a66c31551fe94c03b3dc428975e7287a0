@@ -1,0 +1,433 @@
+// First screen: one answer to "where and when", and the lists behind it. Hours come from hours.js, places from
+// places.js. Loaded before app.js and shares its state S, data D and small helpers.
+const TODAY = {
+  refused: { en: 'The phone gave no position. Showing places near the town you chose before.', ru: 'Телефон не дал узнать место. Показываю места около города, который ты выбрал раньше.' },
+  free: { en: 'When are you free?', ru: 'Когда ты свободен?' },
+  right: { en: 'now', ru: 'сейчас' }, whenL: { en: 'When', ru: 'Когда' }, wholeDay: { en: 'The whole day', ru: 'Весь день' }, partsP: { en: 'The best places in each part of the day.', ru: 'Лучшие места в каждую часть дня.' }, offTime: { en: 'At other times', ru: 'В другое время' }, notThen: { en: 'Not a good time for this fish. Its next good hours:', ru: 'В это время её здесь не поймать. Ближайшие хорошие часы:' }, faint: { en: 'Hardly ever caught', ru: 'Почти не попадаются' },
+  part: { day: { en: 'Day', ru: 'Днём' }, eve: { en: 'Evening', ru: 'Вечером' }, night: { en: 'Night', ru: 'Ночью' }, morn: { en: 'Morning', ru: 'Утром' } },
+  dayWord: [{ en: 'today', ru: 'сегодня' }, { en: 'tomorrow', ru: 'завтра' }, { en: 'the day after tomorrow', ru: 'послезавтра' }],
+  nightWord: [{ en: 'tonight', ru: 'сегодня ночью' }, { en: 'tomorrow night', ru: 'завтра ночью' }],
+  now: { en: 'now', ru: 'уже сейчас' }, inHour: { en: 'in an hour', ru: 'через час' },
+  road: { en: 'About', ru: 'Дорога около' }, roadEnd: { en: 'min on the road', ru: 'мин' },
+  bait: { en: 'What to fish with', ru: 'На что ловить' }, aim: { en: 'Main fish', ru: 'Главная цель' }, noArt: { en: 'no picture yet', ru: 'рисунка пока нет' },
+  lack: { en: 'What you still need', ru: 'Чего не хватает' }, tackle: { en: 'Tackle', ru: 'Снасти' }, haveAll: { en: 'You have everything', ru: 'Всё есть' },
+  whyNow: { en: 'Why this time', ru: 'Почему в это время' }, exact: { en: 'How sure', ru: 'Насколько точно' }, about: { en: 'The hours are approximate', ru: 'Часы примерные' }, know: { en: 'Know before you go', ru: 'Что знать на месте' },
+  rules: { en: 'Rules here', ru: 'Правила здесь' }, noRules: { en: 'The size and number limits for this fish are not in the app. Do not keep it until you have read the official rules.', ru: 'Размеров и лимитов на эту рыбу в приложении нет. Не забирай её, пока не прочитаешь официальные правила.' },
+  steps: { en: 'What to buy and how to catch', ru: 'Что купить и как поймать' }, noSteps: { en: 'No step by step plan for this fish yet.', ru: 'Пошагового плана для этой рыбы пока нет.' },
+  other: { en: 'Another place', ru: 'Другое место' }, all: { en: 'All places, next 24 hours', ru: 'Все места на сутки' }, byFish: { en: 'Choose by fish', ru: 'Выбрать по рыбе' }, compare: { en: 'Compare two places', ru: 'Сравнить два места' },
+  gear: { en: 'My tackle', ru: 'Мои снасти' }, gearQ: { en: 'What do you have?', ru: 'Что у тебя есть?' }, gearP: { en: 'Tick it. The advice will follow your tackle.', ru: 'Отметь. Совет подстроится под твои снасти.' }, done: { en: 'Done', ru: 'Готово' },
+  none: { en: 'Nothing found for these hours within this distance. Choose other hours or go further.', ru: 'На эти часы в этом радиусе ничего не нашлось. Выбери другие часы или возьми дальше.' },
+  h24: { en: 'Next 24 hours', ru: 'Ближайшие 24 часа' }, h24p: { en: 'The best places in each part of the day. It is now', ru: 'Лучшие места в каждую часть дня. Сейчас' }, till: { en: 'to', ru: 'до' }, top: { en: 'Best of the 24 hours', ru: 'Лучшее за сутки' }, morePl: { en: 'more places', ru: 'ещё мест' },
+  change: { en: 'Another, on the map', ru: 'Другое, на карте' }, bestFish: { en: 'Best fish now', ru: 'Лучшая сейчас' },
+  which: { en: 'Which is better', ru: 'Что лучше' }, place: { en: 'Place', ru: 'Место' }, noSecond: { en: 'There is no second place nearby. Try to go further.', ru: 'Рядом нет второго места. Попробуй взять дальше.' }, better: { en: 'Better', ru: 'Лучше' }, same: { en: 'About the same. Closer', ru: 'Почти одинаково. Ближе' },
+  row: { time: { en: 'Best time', ru: 'Лучшее время' }, chance: { en: 'Chance', ru: 'Шанс' }, fish: { en: 'Fish', ru: 'Кого ловить' }, water: { en: 'Water', ru: 'Вода' }, cond: { en: 'Conditions', ru: 'Условия' }, careful: { en: 'Careful', ru: 'Осторожно' }, way: { en: 'Road and walk', ru: 'Дорога и пешком' }, atWater: { en: 'car next to the water', ru: 'машина у воды' }, walk: { en: 'walk', ru: 'идти' }, m: { en: 'm', ru: 'м' }, min: { en: 'min', ru: 'мин' } },
+  water: { surf: { en: 'Sea, surf', ru: 'Море, прибой' }, jetty_rock: { en: 'Sea, jetty or rocks', ru: 'Море, причал или камни' }, gulf_beach: { en: 'Gulf beach', ru: 'Залив' }, murray_mouth: { en: 'River mouth waters, current', ru: 'Воды у устья, течение' }, small_estuary: { en: 'Small river mouth', ru: 'Устье речки' }, fresh: { en: 'River or lake, almost no waves', ru: 'Река или озеро, волн почти нет' }, reservoir: { en: 'Reservoir', ru: 'Водохранилище' } },
+  why: {
+    dusk: { en: 'sunset at', ru: 'закат в' }, dawn: { en: 'sunrise at', ru: 'рассвет в' }, dark: { en: 'dark', ru: 'темно' }, even: { en: 'much the same all day', ru: 'весь день примерно одинаково' },
+    tide: { rising: { en: 'water is rising', ru: 'вода прибывает' }, high: { en: 'high water', ru: 'полная вода' }, falling: { en: 'water is going out', ru: 'вода уходит' }, low: { en: 'low water', ru: 'низкая вода' } },
+    wind: [{ en: 'light wind', ru: 'слабый ветер' }, { en: 'wind', ru: 'ветер' }, { en: 'strong wind', ru: 'сильный ветер' }],
+  },
+  sure: { net: { en: 'Scientists caught it here with nets. We know of no catch on a rod.', ru: 'Учёные ловили её здесь сетью. Поймал ли кто на удочку, не знаем.' }, water: { en: 'It lives in this water, but we have no catch reports from this very place.', ru: 'Она живёт в этой воде, но отчётов об улове именно отсюда у нас нет.' }, shore: { en: 'It likes shores like this one, but we have no catch reports from this very place.', ru: 'Она любит такие берега, но отчётов об улове именно отсюда у нас нет.' } },
+  care: {
+    rough: { en: 'Dangerous beach: strong currents. Stay on dry sand, do not go into the water.', ru: 'Опасный пляж: сильные течения. Стой на сухом песке, в воду не заходи.' },
+    roughRock: { en: 'Dangerous rocks: a wave can wash you off. Not for a first trip, and never alone.', ru: 'Опасные камни: волна может смыть. Не для первого раза и никогда в одиночку.' },
+    release: { en: 'Every fish from here must go back into the water.', ru: 'Всю рыбу отсюда надо отпускать.' },
+    unclear: { en: 'We could not find out who owns this bank. A sign or a fence says no: do not go in.', ru: 'Чей это берег, мы не выяснили. Стоит запрещающая табличка или забор: не заходи.' },
+    beach: { en: 'Stay on dry sand, do not go into the water to cast.', ru: 'Стой на сухом песке, в воду ради заброса не заходи.' },
+    mouth: { en: 'Strong current. Do not go into the water.', ru: 'Сильное течение. В воду не заходи.' },
+    rock: { en: 'Wet rocks are slippery and waves wash over them. Only in calm weather.', ru: 'Мокрые камни скользкие, волна заливает. Только в тихую погоду.' },
+    torch: { en: 'Take a head torch.', ru: 'Возьми налобный фонарь.' },
+  },
+  stand: {
+    jetty: { en: 'On the jetty, away from swimmers and boats.', ru: 'На причале, в стороне от купающихся и лодок.' }, rock: { en: 'On dry rock, well above the waves. Where the rock is wet, waves come.', ru: 'На сухом камне, намного выше волн. Где камень мокрый, туда достаёт волна.' },
+    beach: { en: 'On dry sand, away from swimmers.', ru: 'На сухом песке, в стороне от купающихся.' }, river: { en: 'On the bank where there is a gap in the plants, not at a boat ramp.', ru: 'На берегу, где в зарослях есть просвет, не у лодочного спуска.' },
+  },
+  hundred: { en: 'Protected zone: the bait may lie no further than 100 m from the high water line. Cast short.', ru: 'Заповедная зона: наживка должна лежать не дальше 100 м от черты полной воды. Закидывай недалеко.' }, smallHook: { en: 'Here from 5 am to 9 pm a hook may not be longer than 56 mm or wider than 23 mm in the bend. Buy 6/0, not bigger, and measure it.', ru: 'Здесь с 5 утра до 9 вечера крючок не длиннее 56 мм и не шире 23 мм в загибе. Бери 6/0, не больше, и измерь.' },
+  walkIn: { en: 'From the car to the water', ru: 'От машины до воды' }, parkNear: { en: 'The car stands next to the water.', ru: 'Машина стоит рядом с водой.' }, onFoot: { en: 'on foot', ru: 'пешком' },
+  sketch: { en: 'A drawing of this kind of shore, not of this very place.', ru: 'Рисунок такого типа берега, а не самого места.' }, above: { en: 'See it from above in Google Maps', ru: 'Посмотреть сверху в Google Картах' },
+  also: { en: 'Also lives here, no plan in the app yet', ru: 'Ещё здесь живут, плана в приложении пока нет' },
+  shutTill: { en: 'Closed until', ru: 'Закрыто до' }, shutMonths: { en: 'Closed season now, until the end of', ru: 'Сейчас запрет, до конца месяца:' }, shutNever: { en: 'May never be kept. Caught one: let it go at once.', ru: 'Забирать нельзя никогда. Попалась: сразу отпусти.' }, shutLet: { en: 'Caught one: let it go at once.', ru: 'Попалась: сразу отпусти.' },
+  gutter: { en: 'How to find where the fish are on a beach', ru: 'Как найти на пляже, где стоит рыба' },
+};
+// Names of fish without a page of their own in data.js.
+const OTHER = {
+  flounder: { en: 'flounder', ru: 'камбала' }, congolli: { en: 'congolli', ru: 'конголли' }, shark: { en: 'small shark', ru: 'небольшая акула' }, snapper: { en: 'snapper', ru: 'снэппер' }, elephant_fish: { en: 'elephant fish', ru: 'рыба-слон' }, sweep: { en: 'sweep', ru: 'свип' }, snook: { en: 'snook', ru: 'снук' }, wrasse: { en: 'wrasse', ru: 'губан' }, leatherjacket: { en: 'leatherjacket', ru: 'спинорог (leatherjacket)' },
+  yellowfin_whiting: { en: 'yellowfin whiting', ru: 'желтопёрый уайтинг' }, trevally: { en: 'trevally', ru: 'тревалли' }, blue_crab: { en: 'blue crab', ru: 'синий краб' }, sand_crab: { en: 'sand crab', ru: 'песчаный краб' }, kgw: { en: 'King George whiting', ru: 'уайтинг King George' }, kingfish: { en: 'kingfish', ru: 'кингфиш' }, striped_trumpeter: { en: 'striped trumpeter', ru: 'полосатый трубач' }, rainbow_trout: { en: 'rainbow trout', ru: 'радужная форель' },
+  silver_perch: { en: 'silver perch', ru: 'серебряный окунь' }, yabby: { en: 'yabbies', ru: 'раки (yabby)' }, tench: { en: 'tench', ru: 'линь' }, catfish: { en: 'freshwater catfish', ru: 'пресноводный сом' }, silver_whiting: { en: 'silver whiting', ru: 'серебристый уайтинг' }, mackerel: { en: 'mackerel', ru: 'скумбрия' }, barracouta: { en: 'barracouta', ru: 'барракута (barracouta)' }, western_blue_groper: { en: 'western blue groper', ru: 'синий губан (western blue groper)' },
+};
+// Tackle in groups a person thinks in; `items` are ids of data.js, the same ticks as in the shopping list.
+const GEAR = {
+  crab: { items: ['crabnet', 'crabrope'], core: ['crabnet'], en: 'Drop nets for crabs', ru: 'Сетки на краба (drop net)' },
+  spin: { items: ['rod'], en: 'Ordinary rod with a reel, about 2 m', ru: 'Обычная удочка с катушкой, около 2 м' },
+  ball: { items: ['ball', 'ball2', 'swivel', 'hook6', 'hook2', 'hook10'], core: ['ball', 'swivel', 'hook6'], en: 'Hooks size 6, 2 and 1/0, small sinkers with a hole, swivels', ru: 'Крючки 6, 2 и 1/0, маленькие грузила с дыркой, вертлюжки' },
+  two: { items: ['ready', 'star'], en: 'Ready rig with two hooks and a 28 g star sinker', ru: 'Готовая оснастка на два крючка и грузило-звёздочка 28 г' },
+  small: { items: ['hook12', 'float'], en: 'Small hooks, 10-12, and a float', ru: 'Мелкие крючки, 10-12, и поплавок' },
+  soft: { items: ['plastic'], en: 'Soft lures with a weighted hook', ru: 'Мягкие приманки с грузиком' },
+  squid: { items: ['jig'], en: 'Squid jigs', ru: 'Приманки на кальмара (squid jig)' },
+  surf: { items: ['surfrod'], en: 'Long rod for the surf, 3.5-4 m', ru: 'Длинная удочка для прибоя, 3,5-4 м' },
+  heavy: { items: ['hook60', 'heavy', 'swivel2'], en: 'Hooks 6/0, sinkers 60-120 g, strong swivels', ru: 'Крючки 6/0, грузила 60-120 г, крепкие вертлюжки' },
+  slug: { items: ['slug'], en: 'Metal lures, 40-60 g', ru: 'Металлические приманки, 40-60 г' },
+};
+const BAIT = {
+  carp: { en: 'On the bottom: bread, pancakes or corn', ru: 'На дно: хлеб, блины или кукуруза' }, float: { en: 'Under a float: a bit of bait prawn or bread', ru: 'Под поплавок: кусочек наживочной креветки или хлеб' }, bottom: { en: 'On the bottom: a small bit of bait prawn', ru: 'На дно: маленький кусочек наживочной креветки' },
+  crab: { en: 'Drop net with fish heads', ru: 'Сетка с рыбьими головами' }, whiting: { en: 'On the bottom: a bit of sea worm', ru: 'На дно: кусочек морского червя' }, river: { en: 'On the bottom: a worm', ru: 'На дно: червь' }, lure: { en: 'Soft lure: cast and wind', ru: 'Мягкая приманка: кидать и крутить' }, bream: { en: 'On the bottom: bait prawn', ru: 'На дно: наживочная креветка' }, strip: { en: 'On the bottom: a strip of squid', ru: 'На дно: полоска кальмара' },
+  surf: { en: 'On the bottom: a pilchard', ru: 'На дно: сардина' }, slug: { en: 'Metal lure: cast and wind', ru: 'Металлическая приманка: кидать и крутить' }, squid: { en: 'Squid jig: slow pulls', ru: 'Приманка на кальмара: медленно подёргивать' },
+};
+const PARTS = { day: [9, 17], eve: [17, 22], night: [22, 29], morn: [5, 9] };
+const HALF = 30 * 60e3;
+
+const PLACE = Object.fromEntries(NEAR.places.map((p) => [p.id, p]));
+DATA.places = PLACE;
+// Trips written down before 0.9 name two places by their older ids.
+const placeOf = (id) => PLACE[id] || NEAR.places.find((p) => p.spot === id) || null;
+const at0 = (p) => ({ lat: p.stand[0], lon: p.stand[1] });
+const nearPoint = (p) => D.points.reduce((a, x, i) => (kmBetween(at0(p), x) < kmBetween(at0(p), D.points[a]) ? i : a), 0);
+const BREAM = NEAR.laws.findIndex((l) => l.en.startsWith('Black bream'));
+
+// A place in the shape the plan pages know. Places with a page of their own keep their words, all others get
+// what the research says: one note, the road and the kind of shore.
+let spots = new Map();
+function spotOf(id) {
+  if (spots.data !== D) { spots = new Map(); spots.data = D; }
+  if (spots.has(id)) return spots.get(id);
+  const p = placeOf(id), own = p && p.spot && D.spots[p.spot], k = HOURS.kind(p), base = { name: p.name, lat: p.stand[0], lon: p.stand[1], car: p.car.join(), forecast: own ? own.forecast : nearPoint(p), rough: p.rough, noEat: p.noEat, release: p.release, noFeed: p.noFeed, laws: p.laws, note: p.note, closedUntil: shutUntil(p) };
+  const sea = ['surf', 'gulf_beach', 'jetty_rock'].includes(k), deck = ['jetty', 'wharf'].includes(p.shore), stone = ['rock', 'breakwater'].includes(p.shore);
+  const walk = p.walk_m < 25 ? W2(TODAY.parkNear) : { en: `${TODAY.walkIn.en}: ${Math.round(p.walk_m / 10) * 10} m ${TODAY.onFoot.en}.`, ru: `${TODAY.walkIn.ru}: ${Math.round(p.walk_m / 10) * 10} м ${TODAY.onFoot.ru}.` };
+  const made = own ? { ...own, ...base, noEat: own.noEat || p.noEat } : {
+    ...base, zone: p.gulf ? 'gulf' : 'south', bad: null, made: true,
+    shore: stone ? 'exposed' : p.water === 'gulf' ? 'gulf' : k === 'jetty_rock' ? 'jetty' : k === 'surf' ? 'beach' : ['lake', 'coorong', 'reservoir'].includes(p.water) ? 'lake' : 'river',
+    scene: deck ? 'jetty' : stone ? 'rock' : sea ? 'beach' : 'river', sheltered: !sea, fresh: k === 'fresh' || k === 'reservoir', bream: p.laws.includes(BREAM),
+    stand: TODAY.stand[deck ? 'jetty' : stone ? 'rock' : sea ? 'beach' : 'river'], parking: walk, warn: [],
+  };
+  spots.set(id, made);
+  return made;
+}
+// The update file may close a place by its own id or by the older one of data.js; the later day counts.
+const TWIN = { vicMiddletonEast: 'middleton', vicMiddletonWest: 'middleton' };
+const shutUntil = (p) => [(D.shutPlaces || {})[p.id], (D.spots[p.spot || TWIN[p.id]] || {}).closedUntil].filter(Boolean).sort().pop();
+const W2 = (o) => ({ en: o.en, ru: o.ru });
+const kmTo = (p) => kmBetween(centre(), at0(p));
+const placesIn = (km = S.km) => NEAR.places.filter((p) => kmTo(p) <= km);
+
+// ---- Hours of a place. A day runs from 5 in the morning to 5 in the next: a night belongs to the evening before it.
+const midnight = (d) => { const noon = Date.UTC(d.y, d.m - 1, d.d, 2); return noon - HOURS.localHour(noon) * HOUR; };
+const dayRange = (day) => { const m = midnight(addDays(today(), day)); return { from: day ? m + 5 * HOUR : Math.floor(Date.now() / HALF) * HALF, to: m + 29 * HOUR }; };
+const dayOfTime = (t) => [0, 1, 2].find((d) => t < dayRange(d).to) ?? 2;
+let known = new Map();
+function remember(key, make) {
+  const stamp = [S.at, !!usable(), iso(today()), Math.floor(Date.now() / HALF)].join();
+  if (known.stamp !== stamp || known.data !== D) { known = new Map(); known.stamp = stamp; known.data = D; }
+  if (!known.has(key)) known.set(key, make());
+  return known.get(key);
+}
+function hourly(p) {
+  const f = (usable() || [])[spotOf(p.id).forecast];
+  if (!f) return null;
+  return (t) => { const i = Math.round((t - f.time[0]) / HOUR); return i >= 0 && i < f.time.length && Number.isFinite(f.wind[i]) ? { wind: f.wind[i], gust: f.gust[i], dir: f.dir[i], code: f.code ? f.code[i] : null } : null; };
+}
+// Fish that may be caught here on this day. `closed` of a place comes with the research, the rest from the rules in data.js and the update file.
+const allowed = (p, date) => p.fish.filter((r) => !r.faint && !shutNow(p, r, date));
+function rowsOf(p, day) {
+  return remember(`r${p.id}|${day}`, () => {
+    const s = spotOf(p.id), date = addDays(today(), day), { from, to } = dayRange(day);
+    if (s.closedUntil && iso(date) <= s.closedUntil) return [];
+    return HOURS.curve({ ...p, fish: allowed(p, date) }, NEAR.bites, from, to, hourly(p));
+  });
+}
+function rowsIn(p, from, to) {
+  const out = [];
+  for (const d of [0, 1, 2]) { const r = dayRange(d); if (r.to >= from && r.from <= to) for (const x of rowsOf(p, d)) if (x.t >= from && x.t <= to && (!out.length || x.t > out[out.length - 1].t)) out.push(x); }
+  return out;
+}
+const only = (rows, f) => rows.map((r) => { const x = r.fish.find((y) => y.f === f); return { ...r, s: x ? x.s : 0, fish: x ? [x] : [] }; });
+// What the weather does to these hours: warnings, and leaving before the wind comes.
+function withWeather(p, w) {
+  const spot = spotOf(p.id), fc = (usable() || [])[spot.forecast], part = bestPart(spot, fc, { from: w.from, to: w.to }, dayOfTime(w.from) ? AHEAD : 1);
+  const m = wayOf(w.fish[0].f), { note } = weatherFit(spot, m || 'bottom', part, fc);
+  return { ...w, from: part.from, to: part.to, danger: part.danger, weather: part.weather, leave: part.leave, note, wet: !!part.weather && part.weather.rain > 3 };
+}
+// Good hours of a place between two moments, best first, not before one can get there. With `f`: for that fish alone.
+// Rocks only in daylight: in the dark nobody sees the wave. The rest of the night is cut out, so the hours split into days.
+function pieces(p, rows) {
+  if (!isRock(p)) return [rows];
+  const out = [[]];
+  for (const r of rows) { const s = sun(localDate(r.t), ...p.stand); if (r.t >= s.rise && r.t <= s.set) out[out.length - 1].push(r); else if (out[out.length - 1].length) out.push([]); }
+  return out;
+}
+function windowsOf(p, from, to, f) {
+  const c = centre(), road = HOURS.travel(p, c) * 60e3, start = Math.max(from, Date.now() + road);
+  return remember(['w', p.id, Math.ceil(start / HALF), to, f, c.lat, c.lon].join('|'), () => {
+    const rows = rowsIn(p, start, to);
+    return pieces(p, f ? only(rows, f) : rows).flatMap((x) => HOURS.windows(x)).sort((a, b) => b.s - a.s).filter((w) => w.fish.length).map((w) => withWeather(p, w));
+  });
+}
+// The same hours again, for a plan opened from a card or kept on the phone.
+function windowAt(p, from, to, f) {
+  const rows = only(rowsIn(p, from, to), f), s = rows.reduce((a, r) => a + r.s, 0) / (rows.length || 1), mid = rows[Math.floor(rows.length / 2)];
+  return s ? withWeather(p, { from, to, s, fish: [{ f, s }], tide: mid.tide, phase: mid.phase }) : null;
+}
+
+// ---- Which fish, with what.
+const waysOf = (f) => (f === 'cod' ? [] : Object.keys(D.methods).filter((m) => D.methods[m].fish.includes(f)));
+const needOf = (m) => D.methods[m || 'bottom'].items;
+// Groups of tackle a way of fishing asks for and that are not ticked yet.
+// A group with a tick on the tackle page is never asked for again, also when a new version added an item to it.
+const lacking = (m) => Object.keys(GEAR).filter((g) => !hasGear(g) && needOf(m).some((i) => GEAR[g].items.includes(i) && !S.got[i]));
+const wayOf = (f) => { const w = waysOf(f); return w.find((m) => !lacking(m).length) || w[0] || null; };
+// A beginner is better off with a fish that has a plan here and tackle that is there or easy to use.
+// Somebody who has ticked tackle wants to use it; before that, missing tackle weighs less.
+function worth(x) { const m = wayOf(x.f), n = lacking(m).length, own = [...GEAR.spin.items, ...GEAR.surf.items, ...GEAR.crab.core].some((i) => S.got[i]); return x.s * (m ? 1 : 0.8) * (!n ? 1 : m && D.methods[m].hard ? (own ? 0.45 : 0.6) : own ? 0.6 : 0.85); }
+const target = (w) => w.fish.reduce((a, b) => (worth(b) > worth(a) ? b : a));
+const isRock = (p) => ['rock', 'breakwater'].includes(p.shore);
+const nameOf = (f) => (D.fish[f] ? L(D.fish[f].name).toLowerCase() : OTHER[f] ? L(OTHER[f]) : f);
+const rank = (p, w) => worth(target(w)) * (1 - HOURS.travel(p, centre()) / 300) * (p.known ? 1 : 0.9) * (p.unclear ? 0.85 : 1) * (p.wheels ? 0.5 : 1) * (1 - Math.min(p.walk_m, 1500) / 6000) * (isRock(p) ? (p.rough ? 0.35 : 0.75) : p.rough || HOURS.kind(p) === 'surf' ? 0.85 : 1) * (w.danger ? 0.75 : 1);
+function levelOf(p, x) {
+  const age = ageOf(D, 'chances', D.chancesChecked, today());
+  return age === 'gone' ? null : Math.max(1, HOURS.level({ s: x.s, fish: [x] }, p) - (age === 'old' ? 1 : 0));
+}
+// One way of fishing at one place and time, in the shape the plan pages know.
+function planOf(p, w, f, method) {
+  const m = waysOf(f).includes(method) ? method : wayOf(f), x = w.fish.find((y) => y.f === f), r = p.fish.find((y) => y.f === f), here = allowed(p, addDays(today(), dayOfTime(w.from))).map((y) => y.f);
+  const month = localDate(w.from).m, living = (y) => { const q = p.fish.find((z) => z.f === y); return here.includes(y) && !(q.months && !q.months.includes(month)) && !(q.closed && q.closed.months && q.closed.months.includes(month)); };
+  // Nets are banned in the river, whatever the list of fish says.
+  return m && x && !(D.methods[m].net && p.water !== 'gulf') && { spot: p.id, method: m, fish: D.methods[m].fish.filter((y) => y === f || living(y)), kinds: D.methods[m].fish, km: kmTo(p), slot: { id: w.phase === 'dusk' || w.phase.startsWith('night') || w.phase === 'dawn' ? 'dusk' : 'day', from: w.from, to: w.to }, weather: w.weather, note: w.note, leave: w.leave, danger: w.danger, wet: w.wet, level: levelOf(p, x), few: r.how !== 'here' || !!D.methods[m].few, w };
+}
+// The plan of a fish at a place on a day: the hours from the card if they are still ahead, else the best ones of the day.
+function bestAt(f, id, day, method, when = S.when) {
+  const p = placeOf(id); if (!p || !p.fish.some((r) => r.f === f)) return null;
+  const own = when && when.to > Date.now() && dayOfTime(when.from) === day ? windowAt(p, when.from, when.to, f) : null, r = dayRange(day);
+  const q = S.free === 'now' ? null : partRange(S.part, day), w = own || (q && windowsOf(p, q.from, q.to, f)[0]) || windowsOf(p, r.from, r.to, f)[0];
+  return w ? planOf(p, w, f, method) : null;
+}
+// Every place for a fish in the chosen time, best first.
+const placesFor = (f, km = S.km, few, q = timeRange()) => placesIn(km).filter((p) => (!few || few.has(p)) && p.fish.some((r) => r.f === f)).map((p) => { const w = windowsOf(p, q.from, q.to, f)[0], o = w && planOf(p, w, f); return o && { o, p, w, day: dayOfTime(w.from), r: rank(p, w) }; }).filter(Boolean).sort((a, b) => (b.o.level || 0) - (a.o.level || 0) || !!a.o.danger - !!b.o.danger || b.r - a.r);
+
+// The same for every fish at once, for the page of all fish: exact hours are worked out for the few best places only.
+function bestScores(p) {
+  const q = timeRange();
+  return remember(`q${p.id}|${Math.floor(q.from / HALF)}|${q.to}`, () => {
+    const out = {}, start = Math.max(q.from, Date.now() + HOURS.travel(p, centre()) * 60e3);
+    for (const rows of pieces(p, rowsIn(p, start, q.to))) for (const r of p.fish) { const v = rows.map((x) => (x.fish.find((y) => y.f === r.f) || { s: 0 }).s); for (let i = 0; i + 4 < v.length; i += 1) { const s = (v[i] + v[i + 1] + v[i + 2] + v[i + 3] + v[i + 4]) / 5; if (s > (out[r.f] || 0)) out[r.f] = s; } }
+    return out;
+  });
+}
+function topOf(f) {
+  const all = placesIn().map((p) => ({ p, s: bestScores(p)[f] || 0 })).filter((x) => x.s), few = new Set([...all].sort((a, b) => b.s * (1 - kmTo(b.p) / 300) - a.s * (1 - kmTo(a.p) / 300)).slice(0, 4).map((x) => x.p));
+  return { rows: placesFor(f, S.km, few), n: all.length, near: Math.min(...all.map((x) => kmTo(x.p))) };
+}
+
+// ---- Parts of the day.
+// One answer to "When are you free" for every screen, kept on the phone. S.free: 'now' or a date, S.part: a part of that day.
+const freeDay = () => Math.max(0, [0, 1, 2].findIndex((d) => iso(addDays(today(), d)) === S.free));
+// A part of a day, from now on if it runs already. Too little of it left for the road and two hours of fishing: null, "Now" is for that.
+function partRange(id, day = freeDay()) {
+  if (!PARTS[id]) return null;
+  const m = midnight(addDays(today(), day)), from = Math.max(Date.now(), m + PARTS[id][0] * HOUR), to = m + PARTS[id][1] * HOUR;
+  return to - from >= 3 * HOUR ? { from, to } : null;
+}
+const PART_ORDER = ['morn', 'day', 'eve', 'night'];
+const hourNow = () => HOURS.localHour(Math.floor(Date.now() / 6e4) * 6e4);
+const partNow = () => PART_ORDER.find((k) => hourNow() < PARTS[k][1]) || 'eve';
+const firstPart = () => { if (!partRange(S.part)) S.part = PART_ORDER.find((k) => partRange(k)); };
+const timeRange = () => (S.free === 'now' ? { from: Date.now(), to: Math.floor(Date.now() / HALF) * HALF + 5 * HOUR } : partRange(S.part));
+// Run before every screen: a day that is gone or a part that is over gives way. First start: now, late at night the next morning.
+function mendTime() {
+  const h = hourNow(), known = [0, 1, 2].some((d) => iso(addDays(today(), d)) === S.free);
+  // The chosen night still runs after midnight, a chosen part may be under way: both mean now.
+  if (S.free !== 'now' && ((h < 5 && S.part === 'night' && S.free === iso(addDays(today(), -1))) || (known && !freeDay() && PARTS[S.part] && !partRange(S.part) && h >= PARTS[S.part][0] && h < PARTS[S.part][1]))) S.free = 'now';
+  else if (S.free !== 'now' && !known) { if (h >= 5 && h < 21) S.free = 'now'; else { S.free = iso(addDays(today(), h < 5 ? 0 : 1)); S.part = 'morn'; } }
+  if (S.free !== 'now') { S.part = S.part || partNow(); firstPart(); }
+}
+const keepTime = () => { S.skip = 0; S.regs = {}; store.set('free', { free: S.free, part: S.part }); };
+const whenText = () => (S.free === 'now' ? L(TODAY.right) : `${dayName(freeDay()).toLowerCase()}, ${L(TODAY.part[S.part]).toLowerCase()}`);
+const whenBar = () => `<div class="free" role="group" aria-label="${L(TODAY.free)}">${['now', 0, 1, 2].map((d) => `<button data-free="${d}" aria-pressed="${d === 'now' ? S.free === 'now' : S.free !== 'now' && d === freeDay()}">${d === 'now' ? cap(L(TODAY.right)) : d < 2 ? dayName(d) : `${weekday(d)} ${addDays(today(), d).d}`}</button>`).join('')}</div>${S.free === 'now' ? '' : `<div class="free" role="group">${PART_ORDER.map((k) => `<button data-part="${k}" ${partRange(k) ? '' : 'disabled'} aria-pressed="${k === S.part}">${L(TODAY.part[k])}</button>`).join('')}</div>`}`;
+// The same choice on the other screens: one line, opened by a tap.
+const whenLine = () => (S.whenOpen ? `<div class="whenbox"><p><b>${L(TODAY.free)}</b></p>${whenBar()}</div>` : `<button class="loc whenline" data-whenopen><small>${L(TODAY.whenL)}</small><b>${cap(whenText())}</b></button>`);
+const partOf = (w) => { const h = HOURS.localHour(Math.round((w.from + w.to) / 2 / 6e4) * 6e4), q = h < 5 ? h + 24 : h; return Object.keys(PARTS).find((k) => q >= PARTS[k][0] && q < PARTS[k][1]); };
+function ranked() {
+  const r = timeRange(); if (!r) return [];
+  const list = placesIn().map((p) => ({ p, w: windowsOf(p, r.from, r.to)[0] })).filter((x) => x.w).map((x) => ({ ...x, r: rank(x.p, x.w) })).sort((a, b) => b.r - a.r);
+  // "Another place" first shows another fish, then more places with the same ones.
+  const met = new Set(), first = [], rest = [];
+  for (const x of list) { const { f } = target(x.w); (met.has(f) ? rest : first).push(x); met.add(f); }
+  return [...first, ...rest];
+}
+
+// ---- Words.
+const daysTo = (t) => Math.round((Date.UTC(localDate(t).y, localDate(t).m - 1, localDate(t).d) - Date.UTC(today().y, today().m - 1, today().d)) / 864e5);
+const dateWord = (t) => L(TODAY.dayWord[Math.max(0, Math.min(2, daysTo(t)))]);
+// Before 5 in the morning people still speak of the night before.
+const dayWord = (t) => (HOURS.localHour(t) < 5 && daysTo(t) > 0 ? L(TODAY.nightWord[Math.min(2, daysTo(t)) - 1]) : dateWord(t));
+function inHours(t) {
+  const h = Math.round((t - Date.now()) / HOUR);
+  if (t - Date.now() < 0.6 * HOUR) return L(TODAY.now);
+  if (h < 2) return L(TODAY.inHour);
+  if (S.lang === 'en') return `in ${h} hours`;
+  const a = h % 10, b = h % 100; return `через ${h}\u00a0${a === 1 && b !== 11 ? 'час' : a > 1 && a < 5 && (b < 12 || b > 14) ? 'часа' : 'часов'}`;
+}
+const roadText = (p) => (S.place === 'here' && !S.here ? '' : `${L(TODAY.road)} ${HOURS.travel(p, centre())}\u00a0${L(TODAY.roadEnd)}`);
+function whyText(p, w, wind = true) {
+  const out = [], s = sun(localDate(w.from), ...p.stand), Y = TODAY.why, b = (NEAR.bites[target(w).f] || {})[HOURS.kind(p)];
+  if (w.phase === 'dusk') out.push(`${L(Y.dusk)} ${clock(s.set)}`);
+  if (w.phase === 'dawn') out.push(`${L(Y.dawn)} ${clock(s.rise)}`);
+  if (w.phase.startsWith('night')) out.push(L(Y.dark));
+  if (w.tide && b && b.tide) out.push(L(Y.tide[w.tide]));
+  if (wind && w.weather) { const m = w.weather.wind; out.push(`${L(Y.wind[m < 12 && w.weather.gust < 30 ? 0 : m < 25 && w.weather.gust < 50 ? 1 : 2])} ${m}\u00a0${T('kmh')}, ${T('gusts')} ${w.weather.gust}`); }
+  return cap(out.join(', ') || L(Y.even));
+}
+function careList(p, w, top) {
+  const C = TODAY.care, k = HOURS.kind(p), out = [], note = p.note ? p.note.en : '';
+  if (p.release) out.push(C.release);
+  if (p.unclear) out.push(C.unclear);
+  if (p.rough) { if (!top) out.push(isRock(p) ? C.roughRock : C.rough); } else if (k === 'surf') out.push(C.beach);
+  if (p.note) out.push(p.note);
+  if (k === 'murray_mouth' && !/current/i.test(note)) out.push(C.mouth);
+  if (isRock(p) && !p.rough) out.push(C.rock);
+  if (w.phase.startsWith('night') || w.phase === 'dusk' || w.phase === 'dawn') out.push(C.torch);
+  return out.map(L);
+}
+// Said only when there is a doubt: a fish known from this very place needs no remark.
+const sureText = (p, f) => { const x = TODAY.sure[p.fish.find((r) => r.f === f).how]; return x ? L(x) : ''; };
+// Old limits are hidden like everywhere in the app, old bans stay.
+const lawsOf = (p) => p.laws.filter((i) => NEAR.laws[i].ban || ageOf(D, 'limits', D.rules.checked, today()) !== 'gone');
+const lawLike = (p, start) => p.laws.some((i) => NEAR.laws[i].en.startsWith(start));
+const lawList = (p) => (lawsOf(p).length ? `<ul class="facts law">${lawsOf(p).map((i) => `<li>${esc(L(NEAR.laws[i]))}. ${link('', NEAR.laws[i].url, T('source'))}</li>`).join('')}</ul>` : '');
+const bars = (n) => (n ? `<span class="chance"><i aria-hidden="true">${[1, 2, 3].map((i) => `<span class="${i <= n ? 'on' : ''}"></span>`).join('')}</i></span>` : '');
+const levelText = (n) => (n ? L(UI.chance[n]) : T('noChance'));
+const fishArt = (f) => (D.fish[f] ? `<span class="fi" aria-hidden="true">${ART[D.fish[f].art]().replace(/<path [^>]*stroke="#(F4F0DF" stroke-width="8.5|D63C10)"[^>]*\/>/g, '')}</span>` : '');
+const satellite = (p) => `https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&zoom=18&center=${p.stand}`;
+const sketchOf = (id) => { const s = spotOf(id), p = placeOf(id); return s.made ? `any_${s.scene === 'beach' && p.water === 'gulf' ? 'gulf' : s.scene === 'jetty' && s.sheltered ? 'pier' : s.scene}` : `spot_${p.spot}`; };
+// Real picture if there is one. Else a drawing, and for a place without its own drawing also the way to see it from above.
+function pictureOf(id) {
+  const p = placeOf(id);
+  if (p.spot && D.views[p.spot]) return aerial(p.spot);
+  return `<div class="sketch">${ART[sketchOf(id)]()}${spotOf(id).made ? `<p>${L(TODAY.sketch)}</p>` : ''}${link('line', satellite(p), L(TODAY.above))}</div>`;
+}
+const gutterLink = (p) => (['surf', 'gulf_beach'].includes(HOURS.kind(p)) || spotOf(p.id).scene === 'beach' ? `<button class="line" data-view="gutter">${L(TODAY.gutter)}</button>` : '');
+
+// ---- Screens.
+const setbar = () => `<div class="setbar"><button class="loc" data-from><small>${T('whereL')}</small><b>${whereText()}, ${T('upTo').toLowerCase()} ${S.km}\u00a0${T('km')}</b></button><button class="loc" data-view="gear"><small>${L(TODAY.gear)}</small><b>${Object.keys(GEAR).filter(hasGear).length} ${T('of')} ${Object.keys(GEAR).length}</b></button></div>`;
+const gearText = (list) => list.map((g, i) => (i ? L(GEAR[g])[0].toLowerCase() + L(GEAR[g]).slice(1) : L(GEAR[g]))).join('; ');
+const hasGear = (g) => (GEAR[g].core || GEAR[g].items).every((i) => S.got[i]);
+const backTop = (text = T('back')) => `<div class="top"><button class="back" data-back>${text}</button>${langButton()}</div>`;
+const goodUntil = (w) => `${clock(w.from)}-${clock(w.to)}`;
+const showData = (p, w, f) => `data-show="${p.id}" data-f="${f}" data-t="${w.from}" data-e="${w.to}"`;
+
+function card(p, w, f = target(w).f, next = '') {
+  const x = w.fish.find((y) => y.f === f), m = wayOf(f), need = lacking(m), n = levelOf(p, x), care = careList(p, w, true);
+  const kin = w.fish.filter((y) => y.f !== f && y.s >= x.s * 0.45).slice(0, 2);
+  return `<article class="plan answer"><div class="head"><p class="big">${goodUntil(w)}</p><p>${cap(dayWord(w.from))}, ${inHours(w.from)}. ${roadText(p)}</p><h2>${esc(L(p.name))}</h2>${n ? chance(n) : `<p>${T('noChance')}</p>`}${riskOf(p)}
+      <div class="fishes">${[x, ...kin].map((y) => `<button data-kind="${y.f}" data-p="${p.id}" data-t="${w.from}" data-e="${w.to}">${fishArt(y.f)}${cap(nameOf(y.f))}</button>`).join('')}</div>${careful(w)}${w.weather ? '' : `<p class="note">${T('unknown')}</p>`}${m ? `<button class="go" data-plan="${p.id}" data-f="${f}" data-t="${w.from}" data-e="${w.to}">${L(TODAY.steps)}</button>` : ''}<div class="${m && next ? 'pair' : ''}">${m ? tripButton(p.id, f, w) : ''}${next}</div></div>${pictureOf(p.id)}
+    <div class="head"><ul class="facts"><li><b>${L(TODAY.bait)}</b>${L(BAIT[m || 'bottom'])}. ${L(TODAY.aim)}: ${nameOf(f)}</li><li><b>${L(need.length ? TODAY.lack : TODAY.tackle)}</b>${need.length ? gearText(need) : L(TODAY.haveAll)}</li><li><b>${L(TODAY.whyNow)}</b>${whyText(p, w)}</li>${sureText(p, f) ? `<li><b>${L(TODAY.exact)}</b>${sureText(p, f)}</li>` : ''}${care.length ? `<li class="care"><b>${L(TODAY.know)}</b>${care.join(' ')}</li>` : ''}</ul>
+      ${m ? '' : `<p>${L(TODAY.noSteps)}</p><p class="note">${L(TODAY.noRules)}</p>${link('line', D.rules.officialUrl, T('official'))}`}
+      ${link(m ? 'line' : 'go', directions(spotOf(p.id)), T('route'))}${gutterLink(p)}</div>
+    ${lawsOf(p).length ? `<details data-id="rules" ${S.open.rules ? 'open' : ''}><summary>${L(TODAY.rules)}: ${lawsOf(p).length}</summary><div class="body">${lawList(p)}</div></details>` : ''}</article>`;
+}
+const lostNote = () => (S.refused ? `<p class="note lead" role="status">${L(TODAY.refused)}</p>` : S.place === 'here' && !S.here ? `<p class="note lead" role="status">${T('noGps')}</p>` : '');
+const findingView = () => `<main>${setbar()}<h1>${T('finding')}</h1><button class="line" data-from>${T('orTown')}</button></main>`;
+function emptyView() {
+  const near = Math.min(...NEAR.places.map(kmTo)), k = D.distances.find((x) => x >= near);
+  return `<main>${setbar()}${lostNote()}<h1>${T('noSpots')} ${S.km} ${T('km')}</h1><p class="lead">${T('nearest')}: ${Math.ceil(near)}\u00a0${T('km')}. ${T('only')}</p>${k ? `<button class="go" data-set="km" data-v="${k}">${T('search')} ${k}\u00a0${T('km')}</button>` : `<button class="go" data-from>${T('orTown')}</button>`}</main>${footer()}`;
+}
+function nowView() {
+  if (waiting()) return findingView();
+  if (!placesIn().length) return emptyView();
+  const list = ranked(), x = list[S.skip % Math.max(1, list.length)], mine = minePlan(), going = mine && (mine.walk || mine.stage), far = D.distances.find((k) => k > S.km);
+  return `<main>${setbar()}${readyView()}${lostNote()}${going ? mineCard(mine) : ''}<div class="headrow"><h1>${L(TODAY.free)}</h1><button class="lang sos" data-help>${T('helpTop')}</button></div>${whenBar()}
+    ${x ? card(x.p, x.w, undefined, list.length > 1 ? `<button class="line" data-next>${L(TODAY.other)}</button>` : '') : `<p class="note">${L(TODAY.none)}</p>${far ? `<div class="btns"><button class="go" data-set="km" data-v="${far}">${T('search')} ${far}\u00a0${T('km')}</button></div>` : ''}`}
+    <div class="btns">${S.skip ? `<button class="line" data-prev>${T('back')}</button>` : ''}<button class="line" data-view="day">${L(TODAY.all)}</button><button class="line" data-view="list">${L(TODAY.byFish)}</button>${x && list.length > 1 ? `<button class="line" data-cmp="${x.p.id}">${L(TODAY.compare)}</button>` : ''}</div><p><button class="lang" data-lang>${S.lang === 'ru' ? 'English' : 'Русский'}</button></p></main>${footer()}${tabs('now')}`;
+}
+function dayView() {
+  const now = S.free === 'now', r = now ? { from: Date.now(), to: Date.now() + 24 * HOUR } : dayRange(freeDay()), from = r.from, seen = {}, per = {};
+  for (const p of placesIn()) for (const w of windowsOf(p, r.from, r.to).slice(0, 3)) { const k = `${partOf(w)}|${target(w).f}`; (seen[k] = seen[k] || []).push({ p, w, r: rank(p, w) }); }
+  for (const [k, l] of Object.entries(seen)) { l.sort((a, b) => b.r - a.r); const s = k.split('|')[0]; (per[s] = per[s] || []).push({ ...l[0], more: new Set(l.map((x) => x.p.id)).size - 1 }); }
+  const list = Object.values(per).flatMap((l) => l.sort((a, b) => b.r - a.r).slice(0, 3)).sort((a, b) => a.w.from - b.w.from), top = [...list].sort((a, b) => b.r - a.r)[0];
+  return `<main>${backTop()}${whenLine()}<h1>${now ? L(TODAY.h24) : `${L(TODAY.wholeDay)}: ${dayName(freeDay()).toLowerCase()}`}</h1><p class="lead">${now ? `${L(TODAY.h24p)} ${clock(from)}.` : L(TODAY.partsP)}</p>${list.length ? '' : `<p class="note">${L(TODAY.none)}</p>`}<ol class="tl">${list.map((x) => { const t = target(x.w); return `<li class="${x === top ? 'best' : ''}"><p class="time">${clock(x.w.from)}<small>${L(TODAY.till)} ${clock(x.w.to)}</small><small>${dayWord(x.w.from)}</small></p><button class="ev" ${showData(x.p, x.w, t.f)}>${x === top ? `<em>${L(TODAY.top)}</em>` : ''}${fishArt(t.f)}<b>${esc(L(x.p.name))}</b><span>${cap(nameOf(t.f))}${x.more > 0 ? `, ${L(TODAY.morePl)}: ${x.more}` : ''}</span><span class="rsn">${whyText(x.p, x.w)}</span>${bars(levelOf(x.p, t))}${careful(x.w)}</button></li>`; }).join('')}</ol><div class="btns"><button class="line" data-view="list">${L(TODAY.byFish)}</button></div></main>${tabs('')}`;
+}
+// One side of the comparison: any place, any fish of it. Nothing good in the chosen hours: its next good hours, and the day stands beside them.
+function sideOf(id, f) {
+  const p = placeOf(id), r = timeRange(), kinds = allowed(p, today()).map((x) => x.f).filter((x) => waysOf(x).length && bestAhead(p, x)), want = kinds.includes(f) ? f : undefined, w = windowsOf(p, r.from, r.to, want)[0] || bestAhead(p, want), then = !!w && w.from < r.to && w.to > r.from;
+  if (!w) return { p, kinds, want };
+  const x = want ? w.fish.find((y) => y.f === want) : target(w); return { p, w, x, f: x.f, then, kinds, want, m: wayOf(x.f), r: rank(p, w) };
+}
+function cmpView() {
+  const all = ranked(), R = TODAY.row; let A = placeOf(S.a) ? sideOf(S.a, S.fa) : null, B = placeOf(S.b) ? sideOf(S.b, S.fb) : null;
+  if (!A && all[0]) A = sideOf(all[0].p.id);
+  if (!B && A) { const x = all.find((y) => y.p !== A.p && HOURS.kind(y.p) !== HOURS.kind(A.p)) || all.find((y) => y.p !== A.p) || NEAR.places.filter((p) => p !== A.p).sort((a, b) => kmTo(a) - kmTo(b)).map((p) => ({ p }))[0]; B = sideOf(x.p.id); }
+  if (!A || !B) return `<main>${backTop()}<p class="note">${L(TODAY.noSecond)}</p></main>${tabs('')}`;
+  S.a = A.p.id; S.b = B.p.id;
+  const lv = (x) => (x.w ? levelOf(x.p, x.x) : 0), need = (x) => lacking(x.m), road = (x) => HOURS.travel(x.p, centre()), or = (f, none = '-') => (x) => (x.w ? f(x) : none);
+  const care = (x) => [...(spotOf(x.p.id).noEat && !x.p.release ? [T('onlyFun')] : []), ...careList({ ...x.p, note: null }, x.w)].join(' ');
+  const place = (id, x) => `<b class="nm">${esc(L(x.p.name))}</b><button class="line small" data-mappick="${id}">${L(TODAY.change)}</button>`;
+  const kind = (id, x) => `${x.w ? fishArt(x.f) : ''}<span class="sel"><select data-sfish="${id}" aria-label="${L(R.fish)}"><option value="">${x.w && !x.want ? cap(nameOf(x.f)) : L(TODAY.bestFish)}</option>${x.kinds.filter((f) => x.want || f !== x.f).map((f) => `<option value="${f}" ${f === x.want ? 'selected' : ''}>${fishName(f)}</option>`).join('')}</select></span>`;
+  const row = (q, f, better, g = f) => { const d = better && A.w && B.w ? better(A) - better(B) : 0; return `<tr><th colspan="2" scope="rowgroup">${q}</th></tr><tr><td class="${d > 0 ? 'win' : ''}">${f(A)}</td><td class="${d < 0 ? 'win' : ''}">${g(B)}</td></tr>`; };
+  // The same chance and no danger on either side: the shorter road decides.
+  const close = A.w && B.w && A.then === B.then && (Math.abs(A.r - B.r) < 0.05 * Math.max(A.r, B.r) || (lv(A) === lv(B) && !A.w.danger === !B.w.danger && !A.p.rough === !B.p.rough)), win = !B.w ? A : !A.w ? B : A.then !== B.then ? (A.then ? A : B) : (close ? road(A) <= road(B) : A.r >= B.r) ? A : B;
+  const go = (x) => (x.w ? `<button class="${x === win ? 'go' : 'line'} small" ${showData(x.p, x.w, x.f)}>${L(MAPT.open)}</button>${x.m ? tripButton(x.p.id, x.f, x.w) : ''}` : '');
+  return `<main>${backTop()}${whenLine()}<h1>${L(TODAY.which)}: ${whenText()}</h1>${win.w ? `<p class="lead"><b>${L(close ? TODAY.same : TODAY.better)}: ${esc(L(win.p.name))}</b></p>` : ''}<table class="cmp"><thead><tr><td>${place('a', A)}</td><td>${place('b', B)}</td></tr></thead><tbody>
+    ${row(L(R.fish), (x) => kind('a', x), null, (x) => kind('b', x))}${row(L(R.time), or((x) => `${cap(dayWord(x.w.from))}, ${goodUntil(x.w)}`, L(MAPT.later)))}${row(L(R.chance), or((x) => `${bars(lv(x))}${levelText(lv(x))}`), lv)}${row(L(R.careful), or(care))}${row(L(TODAY.lack), or((x) => (need(x).length ? `${gearText(need(x))}` : L(TODAY.haveAll))), (x) => -need(x).length)}${row(L(R.water), (x) => L(TODAY.water[HOURS.kind(x.p)]))}${row(L(R.cond), or((x) => `${whyText(x.p, x.w)}${x.w.danger ? `<br><b>${L(UI.careful[x.w.danger] || UI.careful.strong)}</b>` : ''}`), (x) => (x.w.danger ? 0 : 1))}${row(L(R.way), (x) => `${road(x)} ${L(R.min)}, ${x.p.walk_m < 25 ? L(R.atWater) : `${L(R.walk)} ${Math.round(x.p.walk_m / 10) * 10} ${L(R.m)}`}`, (x) => -Math.round(road(x) / 5))}${row(L(TODAY.exact), or((x) => sureText(x.p, x.f)))}<tr class="last"><td>${go(A)}</td><td>${go(B)}</td></tr></tbody></table></main>${tabs('')}`;
+}
+function placeView() {
+  const { id, f, from, to } = S.show, p = placeOf(id), r = dayRange(dayOfTime(from));
+  const whole = p && windowsOf(p, r.from, r.to).find((w) => w.from === from && w.to === to && w.fish.some((y) => y.f === f)), w = whole || (p && to > Date.now() && windowAt(p, from, to, f));
+  return `<main>${backTop()}${w ? card(p, w, f) : `<p class="note">${T('noneLate')}</p>`}</main>${footer()}${tabs('')}`;
+}
+const gearView = () => `<main>${backTop()}<h1>${L(TODAY.gearQ)}</h1><p class="lead">${L(TODAY.gearP)}</p><div class="gear">${Object.keys(GEAR).map((g) => `<label><input type="checkbox" data-gear="${g}" ${hasGear(g) ? 'checked' : ''}><span>${L(GEAR[g])}</span></label>`).join('')}</div><button class="go" data-back>${L(TODAY.done)}</button></main>`;
+
+// ---- Choice by fish.
+const inSeason = (r, m) => !r.months || r.months.includes(m);
+const shutNow = (p, r, date) => (D.fish[r.f] && shutAt(D, r.f, spotOf(p.id), date)) || (r.closed && (r.closed.never || r.closed.open === false || (r.closed.months ? r.closed.months.includes(date.m) : iso(date) <= r.closed.until)));
+function fishAround(km = S.km) {
+  const date = today(), open = {}, shut = {}, quiet = {};
+  for (const p of placesIn(km)) for (const r of p.fish) { if (r.faint && !r.closed) continue; if (shutNow(p, r, date)) shut[r.f] = shut[r.f] || r.closed || {}; else if (r.faint) continue; else if (!inSeason(r, date.m)) quiet[r.f] = true; else (open[r.f] = open[r.f] || []).push(p); }
+  for (const f of Object.keys(open)) { delete shut[f]; delete quiet[f]; }
+  for (const f of Object.keys(shut)) delete quiet[f];
+  return { open, shut: Object.entries(shut), quiet: Object.keys(quiet) };
+}
+function shutText(f, c) {
+  if (c.never) return L(TODAY.shutNever);
+  if (c.until && c.until < iso(today())) return `${T('closed')}. ${T('check2')}`;
+  if (c.until) return `${L(TODAY.shutTill)} ${dot(nice(c.until))} ${L(TODAY.shutLet)}`;
+  if (c.months) { let m = today().m; while (c.months.includes((m % 12) + 1)) m = (m % 12) + 1; return `${L(TODAY.shutMonths)} ${dot(new Intl.DateTimeFormat(S.lang === 'ru' ? 'ru-RU' : 'en-AU', { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2026, m - 1, 1)))} ${L(TODAY.shutLet)}`; }
+  return D.fish[f] ? L(D.fish[f].limit) : T('closed');
+}
+function listView() {
+  if (waiting()) return findingView();
+  if (!placesIn().length) return emptyView();
+  const { open, shut, quiet } = fishAround(), own = Object.keys(open).filter((f) => D.fish[f] && waysOf(f).length);
+  const tiles = own.map((f) => ({ f, ...topOf(f) })).filter((x) => x.rows.length).sort((a, b) => (b.rows[0].o.level || 0) - (a.rows[0].o.level || 0) || b.rows[0].r - a.rows[0].r);
+  const off0 = own.filter((f) => !tiles.some((x) => x.f === f)), also = Object.keys(open).filter((f) => !waysOf(f).length), next = D.distances.find((k) => k > S.km && Object.keys(fishAround(k).open).some((f) => waysOf(f).length && !open[f]));
+  const tile = ({ f, rows, n, near }) => { const { o } = rows[0]; return `<button class="tile" data-fish="${f}">${fishPic(f)}<b>${fishName(f)}</b>${english(f)}${chance(o.level)}<small>${count(n)}, ${S.lang === 'ru' ? 'от' : 'from'} ${kmText(near)}</small></button>`; };
+  const off = (f, text, src) => `<div class="card off"><div class="where">${D.fish[f] ? fishPic(f) : '<span></span>'}<div><b>${cap(nameOf(f))}</b><span>${esc(text)}</span></div></div>${src && D.fish[f] ? srcLinks(D.fish[f].src) : ''}</div>`;
+  return `${backTop()}<main>${lostNote()}${whenLine()}<h1>${T('whoHere')}</h1><div class="grid">${tiles.map(tile).join('')}</div>
+    ${off0.length ? `<h2 class="sec">${L(TODAY.offTime)}</h2><div class="chips">${off0.map((f) => `<button data-fish="${f}">${fishName(f)}</button>`).join('')}</div>` : ''}
+    ${also.length ? `<h2 class="sec">${L(TODAY.also)}</h2><p>${cap(also.map(nameOf).join(', '))}.</p>` : ''}
+    ${shut.length ? `<h2 class="sec">${T('livesShut')}</h2><div class="cards">${shut.map(([f, c]) => off(f, shutText(f, c), true)).join('')}</div>` : ''}
+    ${quiet.length ? `<h2 class="sec">${T('quietT')}</h2><div class="cards">${quiet.map((f) => off(f, T('bySeason'))).join('')}</div>` : ''}
+    ${next ? `<button class="line more" data-set="km" data-v="${next}">${T('upTo')} ${next}\u00a0${T('km')}: ${T('more')} ${Object.keys(fishAround(next).open).filter((f) => waysOf(f).length && !open[f]).map(nameOf).join(', ')}</button>` : ''}</main>${footer()}`;
+}
+function fishView() {
+  const f = S.fish, rows = placesFor(f), k = rows.length ? null : D.distances.find((x) => x > S.km && fishAround(x).open[f]), next = rows.length ? [] : placesFor(f, S.km, null, { from: Date.now(), to: dayRange(2).to }).sort((a, b) => a.w.from - b.w.from || b.r - a.r).slice(0, 3);
+  const row = ({ o, p, w, day }) => `<button class="card" ${showData(p, w, f)}><span class="where bareplace"><div><b>${esc(L(p.name))}</b><span>${dayWord(w.from) === dayName(day).toLowerCase() ? dayName(day) : cap(dayWord(w.from))}, ${goodUntil(w)}</span></div></span>${chance(o.level)}${careful(o)}<span>${awayText(o.km)}</span>${o.few ? `<span>${T('few')}</span>` : ''}${p.rough ? `<span>${T('rough')}</span>` : ''}${spotOf(p.id).noEat ? `<span>${T('onlyFun')}</span>` : ''}</button>`;
+  // Places by district, the district of the best place first and open.
+  const groups = new Map(); for (const x of rows) { if (!groups.has(x.p.region)) groups.set(x.p.region, []); groups.get(x.p.region).push(x); }
+  const group = ([id, l], i) => `<details class="region" data-id="r-${id}" ${(S.regs[id] ?? !i) ? 'open' : ''}><summary><span><b>${L(NEAR.regions[id])}</b><small>${bars(l[0].o.level)}${count(l.length)}, ${S.lang === 'ru' ? 'от' : 'from'} ${kmText(Math.min(...l.map((x) => x.o.km)))}</small></span></summary><div class="cards">${l.map(row).join('')}</div></details>`;
+  return `${backTop()}<main><section class="hero"><span class="pic">${ART[D.fish[f].art]()}</span><div class="cap"><h1>${fishName(f)}</h1>${S.lang === 'ru' ? `<p>${D.fish[f].name.en}</p>` : ''}</div></section>${whenLine()}${rows.length ? `<h2 class="sec">${T('whereFish')}: ${whenText()}</h2>${[...groups].map(group).join('')}` : next.length ? `<p class="lead">${L(TODAY.notThen)}</p><div class="cards">${next.map(row).join('')}</div>` : `<p class="lead">${T('notHere')}</p>${k ? `<button class="go" data-set="km" data-v="${k}">${T('search')} ${k}\u00a0${T('km')}</button>` : ''}`}</main>`;
+}
+
+// How to read a beach. A sign to learn, never a fixed spot: the sand moves with every storm.
+const GUTTER = {
+  title: { en: 'Where the fish are on a beach', ru: 'Где на пляже стоит рыба' },
+  lead: { en: 'Fish do not spread evenly along the sand. They come to a gutter: a long deeper strip near the shore. Waves wash food into it.', ru: 'Рыба не стоит вдоль пляжа ровным слоем. Она идёт в жёлоб: длинную полосу у берега, где глубже. Волны смывают туда корм. По-английски это gutter.' },
+  top: { en: 'From the sand. The arrow points at the gutter: a darker strip where waves hardly break. White foam around it means shallow water.', ru: 'Вид с песка. Стрелка показывает жёлоб: полоса темнее, и волны на ней почти не ломаются. Белая пена вокруг значит, что там мелко.' },
+  side: { en: 'The same from the side. Behind the gutter is a sand bar: waves break on it.', ru: 'То же самое сбоку. За жёлобом песчаная отмель: на ней ломаются волны.' },
+  how: [
+    { en: 'Before you go down, stand higher: on the path or in the car park. Watch the water for 10 minutes.', ru: 'Не спускайся сразу. Встань повыше: на тропе или на парковке. Посмотри на воду 10 минут.' },
+    { en: 'Look for a strip that stays darker and smoother while waves break white on both sides.', ru: 'Ищи полосу, которая остаётся темнее и спокойнее, пока по бокам волны ломаются белым.' },
+    { en: 'It is easiest to see when the water is low and the sun is high. Remember the place by something on the shore.', ru: 'Лучше всего видно, когда вода низкая, а солнце высоко. Запомни место по чему-нибудь на берегу.' },
+    { en: 'Cast into the strip or to its edge, where the foam ends. It is often close: a far cast flies over the fish.', ru: 'Закидывай в саму полосу или к её краю, где кончается пена. Часто это близко: дальний заброс перелетает рыбу.' },
+    { en: 'Look again on every trip. Storms move the sand, and the gutter with it.', ru: 'В каждый приезд смотри заново. Шторм двигает песок, и жёлоб тоже.' },
+  ],
+  care: { en: 'The same calm-looking strip can be a rip current that carries people out to sea. Fish from dry sand and never walk into it.', ru: 'Такая же спокойная с виду полоса бывает отбойным течением, которое уносит людей в море. Лови с сухого песка и никогда туда не заходи.' },
+};
+const gutterView = () => `<main>${backTop()}<h1>${L(GUTTER.title)}</h1><p class="lead">${L(GUTTER.lead)}</p><div class="lesson"><div class="step">${ART.gutterTop()}<p>${L(GUTTER.top)}</p></div><div class="step">${ART.gutterSide()}<p>${L(GUTTER.side)}</p></div><p class="note danger">${WARN}<span>${L(GUTTER.care)}</span></p><ol>${GUTTER.how.map((x) => `<li>${L(x)}</li>`).join('')}</ol></div></main>`;

@@ -1,0 +1,879 @@
+// Knowledge base for the pilot area. Sources and check status: docs/fishing/01-knowledge.md.
+// Every text is { en, ru }. Monthly numbers: 0 none, 1 low, 2 medium, 3 high, January first.
+const LAW = 'https://www.legislation.sa.gov.au/_legislation-documents/lz/c/r/fisheries-management-general-regulations-2017/current/2017.226.auth.pdf';
+const DATA = {
+  // Law zones: `south` is "All other waters" on the PIRSA page, `gulf` is Gulf St Vincent and Kangaroo
+  // Island. Every spot names its zone. A fish carries the rule of the home zone, the rest is in `zones`.
+  homeZone: 'south',
+  // Forecast points, `forecast` of a spot is the index here. wave: a point on open water, null on a lake.
+  points: [
+    { lat: -35.51, lon: 138.79, wave: [-35.60, 138.84] }, // Goolwa
+    { lat: -35.55, lon: 138.65, wave: [-35.60, 138.65] }, // Port Elliot, Victor Harbor
+    { lat: -35.51, lon: 138.19, wave: [-35.48, 138.15] }, // lower gulf, Rapid Bay
+    { lat: -35.15, lon: 138.46, wave: [-35.15, 138.42] }, // Port Noarlunga
+    { lat: -35.41, lon: 138.98, wave: null }, // Lake Alexandrina, Milang
+    { lat: -35.33, lon: 138.45, wave: [-35.33, 138.40] }, // Aldinga, Sellicks
+    { lat: -35.64, lon: 138.20, wave: [-35.68, 138.22] }, // Deep Creek, Cape Jervis
+    { lat: -35.56, lon: 138.90, wave: [-35.63, 138.90] }, // Murray Mouth
+    { lat: -35.69, lon: 139.34, wave: null }, // Meningie
+    { lat: -35.35, lon: 139.38, wave: null }, // Tailem Bend, the river
+    { lat: -35.78, lon: 139.30, wave: [-35.83, 139.24] }, // Coorong and its ocean beach
+  ],
+  // `ban`: stays on screen after the rules have gone stale. An old ban is safer than none.
+  rules: {
+    checked: '2026-12-25',
+    officialUrl: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules',
+    // Every "may" and "may not" on the screen carries one of these links. Opened and read on the day above; of the Clayton article only the open first lines.
+    // `law`: Fisheries Management (General) Regulations 2017, version 20 August 2026; the number is the page of the PDF.
+    sources: {
+      rules: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules', name: { en: 'PIRSA, fishing rules', ru: 'PIRSA, правила ловли' } },
+      limits: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/fishing-limits-quick-lookup', name: { en: 'PIRSA, table of limits', ru: 'PIRSA, таблица лимитов' } },
+      pests: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/protected-and-pest-species', name: { en: 'PIRSA, protected and pest species', ru: 'PIRSA, охраняемые виды и вредители' } },
+      carp: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/species-limits/pest-profile/european_carp', name: { en: 'PIRSA, carp', ru: 'PIRSA, карп' } },
+      cod: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/species-limits/species-profile/murray-cod', name: { en: 'PIRSA, Murray cod', ru: 'PIRSA, муррейская треска' } },
+      mulloway: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/species-limits/species-profile/mulloway', name: { en: 'PIRSA, mulloway', ru: 'PIRSA, малуэй' } },
+      flathead: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/species-limits/species-profile/flathead', name: { en: 'PIRSA, flathead', ru: 'PIRSA, плоскоголов' } },
+      crab: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/species-limits/species-profile/blue_crabs', name: { en: 'PIRSA, blue swimmer crab', ru: 'PIRSA, синий краб' } },
+      sandcrab: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/species-limits/species-profile/sand-crab', name: { en: 'PIRSA, sand crab', ru: 'PIRSA, песчаный краб' } },
+      nets: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/gear-bait-and-berley/permitted-gear-combinations', name: { en: 'PIRSA, how many nets and rods', ru: 'PIRSA, сколько можно сетей и удочек' } },
+      netTag: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/gear-bait-and-berley/registering-and-marking-your-fishing-gear', name: { en: 'PIRSA, tags on nets', ru: 'PIRSA, метки на сетях' } },
+      zoning: { url: 'https://www.legislation.sa.gov.au/lz?path=/c/r/marine%20parks%20(zoning)%20regulations%202012', name: { en: 'SA law, marine park zones', ru: 'Закон штата, зоны морских парков' } },
+      silver: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/species-limits/species-profile/silver_whiting', name: { en: 'PIRSA, silver whiting', ru: 'PIRSA, серебристый уайтинг' } },
+      bloom: { url: 'https://www.environment.sa.gov.au/goodliving/posts/2025/07/sa-algal-bloom-faqs', name: { en: 'SA environment department, algal bloom and seafood', ru: 'Департамент экологии штата, цветение водорослей и улов' } },
+      rspca: { url: 'https://kb.rspca.org.au/what-is-the-most-humane-way-to-kill-crustaceans-for-human-consumption_625.html', name: { en: 'RSPCA, killing crabs with less pain', ru: 'RSPCA, как убить краба с меньшей болью' } },
+      whiting: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/species-limits/species-profile/yellowfin-whiting', name: { en: 'PIRSA, yellowfin whiting', ru: 'PIRSA, желтопёрый уайтинг' } },
+      kgw: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/species-limits/species-profile/king_george_whiting', name: { en: 'PIRSA, King George whiting', ru: 'PIRSA, уайтинг King George' } },
+      baitRules: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/gear-bait-and-berley/bait-and-berley', name: { en: 'PIRSA, bait rules', ru: 'PIRSA, правила о наживке' } },
+      bait: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/aquatic-pests-and-diseases/aquatic-diseases/white-spot-disease', name: { en: 'PIRSA, prawn disease', ru: 'PIRSA, болезнь креветок' } },
+      codLaw: { url: LAW + '#page=29', name: { en: 'Law, regulation 23B', ru: 'Закон, пункт 23B' } },
+      breamLaw: { url: LAW + '#page=94', name: { en: 'Law, closed seasons, page 94', ru: 'Закон, закрытые сезоны, стр. 94' } },
+      breamHold: { url: LAW + '#page=20', name: { en: 'Law, regulation 8A', ru: 'Закон, пункт 8A' } },
+      rodLaw: { url: LAW + '#page=83', name: { en: 'Law, clause 78', ru: 'Закон, пункт 78' } },
+      hookLaw: { url: LAW + '#page=14', name: { en: 'Law, page 14: hooks', ru: 'Закон, стр. 14: крючки' } },
+      baitLaw: { url: LAW + '#page=31', name: { en: 'Law, page 31', ru: 'Закон, стр. 31' } },
+      closures: { url: 'https://pir.sa.gov.au/fishing-and-aquaculture/recreational-fishing/rules/fishing-closures', name: { en: 'PIRSA, closures', ru: 'PIRSA, где и когда закрыто' } },
+      park: { url: 'https://cdn.environment.sa.gov.au/marineparks/docs/encounter-management-plan-maps-with-coordinates-2020.pdf', name: { en: 'Encounter Marine Park, zone maps', ru: 'Морской парк Encounter, карты зон' } },
+      jetties: { url: 'https://www.alexandrina.sa.gov.au/live/projects/projectupdates', name: { en: 'Alexandrina Council, works', ru: 'Совет Alexandrina, работы' } },
+      clayton: { url: 'https://fleurieusun.com.au/news/2026/12/17/end-of-clayton-jetty-closed-following-arson-incident/', name: { en: 'Fleurieu Sun, 17 December 2026', ru: 'Газета Fleurieu Sun, 17 декабря 2026' } },
+      rapid: { url: 'https://dit.sa.gov.au/infrastructure/projects/rapid-bay', name: { en: 'Department for Infrastructure, Rapid Bay', ru: 'Департамент инфраструктуры, Рапид-Бей' } },
+      granite: { url: 'https://www.parks.sa.gov.au/find-a-park/browse_by_region/fleurieu_peninsula/granite-island-recreation-park', name: { en: 'Granite Island park page', ru: 'Страница парка Granite Island' } },
+    },
+    general: [
+      { rod: true, law: true, src: ['rules'], en: 'No licence needed to fish with a rod for fun.', ru: 'Лицензия для ловли на удочку не нужна.' },
+      { rod: true, law: true, src: ['rodLaw', 'hookLaw'], en: 'No more than 2 rods, 3 hooks on each line.', ru: 'Не больше 2 удочек и 3 крючков на каждой леске.' },
+      { law: true, ban: true, src: ['baitLaw'], en: 'Sea water: no meat or chicken as bait. It is illegal.', ru: 'В море нельзя ловить на мясо и курицу. Это запрещено законом.' },
+      { law: true, ban: true, src: ['baitRules', 'bait'], en: 'No raw seafood sold as food for bait: no prawns, crabs, squid, shellfish or fish from the supermarket. It can carry a disease, and you can be fined. Buy bait in a tackle shop.', ru: 'Сырые морепродукты, купленные для еды, на наживку нельзя: ни креветок, ни крабов, ни кальмара, ни ракушек, ни рыбу из супермаркета. Они могут занести болезнь, за это штрафуют. Наживку купи в магазине снастей.' },
+      { rod: true, en: 'Not sure what it is? Never eat it: toadfish can kill, even cooked. Do not touch it, cut the line close and let it go.', ru: 'Не знаешь, что за рыба? Никогда не ешь её: рыба-жаба (toadfish) смертельно ядовита, даже жареная. Не трогай, обрежь леску у крючка и отпусти.' },
+      { src: ['pests'], en: 'Never put introduced fish back: carp, redfin, goldfish. Redfin: stripes on the sides, red fins. Looks like one of these, but you are not sure? Look it up in the SA Fishing app before you decide.', ru: 'Завезённую рыбу отпускать нельзя: карпа, редфина (redfin), золотую рыбку. Редфин: полосатые бока, красные плавники. Похожа на них, но не уверен? Посмотри в приложении SA Fishing, потом решай.' },
+      { rod: true, en: 'Decide at once: keep it or let it go. Do not put back a fish that has been in your bucket. Take dead fish, guts and line away, never leave them at the water.', ru: 'Решай сразу: забираешь или отпускаешь. Рыбу, которая побывала в ведре, обратно не выпускай. Мёртвую рыбу, потроха и леску забирай с собой, у воды не оставляй.' },
+    ],
+  },
+
+  // How long each kind of information lives, in days since `checked`: [marked as old, hidden].
+  // Our own numbers, see docs/fishing/05-critic-data.md.
+  keep: { price: [30, 90], address: [90, 180], limits: [30, 90], access: [90, 180], chances: [365, 730] },
+  chancesChecked: '2026-12-24',
+  accessChecked: '2026-12-24',
+
+  // `checked` is the day the address was last seen. sure: false means it came from a search
+  // result only, nobody opened the shop's own page or called.
+  shops: {
+    goolwaTackle: { name: 'Goolwa Tackle & Outdoor', address: '2 Cadell St, Goolwa', town: 'goolwa', kind: 'tackle', phone: null, sure: false, checked: '2026-12-24' },
+    southCoastMarine: { name: 'South Coast Marine', address: '21-23 Hutchinson St, Goolwa', town: 'goolwa', kind: 'tackle', phone: '08 8555 2211', sure: false, checked: '2026-12-24' },
+    bcf: { name: 'BCF', address: '240-242 Port Elliot Rd, Victor Harbor', town: 'victor', kind: 'tackle', phone: null, sure: false, checked: '2026-12-24' },
+    tonkins: { name: "Tonkin's Sports", address: '22 Ocean St, Victor Harbor', town: 'victor', kind: 'tackle', phone: '08 8552 1766', sure: false, checked: '2026-12-24' },
+    woolworthsGoolwa: { name: 'Woolworths', address: '33 Hutchinson St, Goolwa', town: 'goolwa', kind: 'food', phone: null, sure: false, checked: '2026-12-24' },
+    coles: { name: 'Coles', address: '5 Adelaide Rd, Victor Harbor', town: 'victor', kind: 'food', phone: '08 7505 5500', sure: true, checked: '2026-12-26' },
+    aldi: { name: 'ALDI', address: '56-60 Adelaide Rd, Hayborough', town: 'victor', kind: 'food', phone: null, sure: true, checked: '2026-12-26' },
+    woolworthsVictor: { name: 'Woolworths', address: '21-37 Torrens St, Victor Harbor', town: 'victor', kind: 'food', phone: null, sure: false, checked: '2026-12-24' },
+    bcfNoarlunga: { name: 'BCF Noarlunga', address: '206 Beach Rd, Noarlunga', town: 'noarlunga', kind: 'tackle', phone: '08 8488 2710', sure: false, checked: '2026-12-24' },
+    midCoast: { name: 'Mid Coast Fishing Bait & Tackle', address: '1/200 Dyson Rd', town: 'noarlunga', kind: 'tackle', phone: '08 8382 7382', sure: false, checked: '2026-12-24' },
+    woolworthsChristies: { name: 'Woolworths', address: '76 Beach Rd, Christies Beach', town: 'noarlunga', kind: 'food', phone: '08 8383 5179', sure: false, checked: '2026-12-24' },
+    foodlandNormanville: { name: "Romeo's Foodland", address: '85 Main St, Normanville', town: 'yankalilla', kind: 'food', phone: '08 8558 2008', sure: false, checked: '2026-12-24' },
+    milangMart: { name: 'Milang Mini Mart', address: 'Daranda Terrace, Milang', town: 'milang', kind: 'food', phone: '08 8537 0801', sure: false, checked: '2026-12-24' },
+    woolworthsStrathalbyn: { name: 'Woolworths', address: '6-8 Dawson St, Strathalbyn', town: 'strathalbyn', kind: 'food', phone: '08 8536 7100', sure: false, checked: '2026-12-24' },
+  },
+
+  // Places to search around. Shops are sorted by the distance to their town.
+  towns: {
+    goolwa: { name: { en: 'Goolwa', ru: 'Гулва' }, lat: -35.5016, lon: 138.7819 },
+    middleton: { name: { en: 'Middleton', ru: 'Мидлтон' }, lat: -35.5106, lon: 138.7037 },
+    elliot: { name: { en: 'Port Elliot', ru: 'Порт-Эллиот' }, lat: -35.5307, lon: 138.6809 },
+    victor: { name: { en: 'Victor Harbor', ru: 'Виктор-Харбор' }, lat: -35.5521, lon: 138.6176 },
+    milang: { name: { en: 'Milang', ru: 'Миланг' }, lat: -35.4080, lon: 138.9720 },
+    strathalbyn: { name: { en: 'Strathalbyn', ru: 'Стратолбин' }, lat: -35.2600, lon: 138.8930 },
+    yankalilla: { name: { en: 'Yankalilla', ru: 'Янкалилла' }, lat: -35.4570, lon: 138.3490 },
+    noarlunga: { name: { en: 'Port Noarlunga', ru: 'Порт-Ноарланга' }, lat: -35.1490, lon: 138.4710 },
+    meningie: { name: { en: 'Meningie', ru: 'Менинги' }, lat: -35.6880, lon: 139.3390 },
+    tailem: { name: { en: 'Tailem Bend', ru: 'Тейлем-Бенд' }, lat: -35.2560, lon: 139.4540 },
+    adelaide: { name: { en: 'Adelaide', ru: 'Аделаида' }, lat: -34.9285, lon: 138.6007 },
+  },
+  distances: [10, 20, 40, 100],
+
+  // Labelled pictures from above, img/<spot>.jpg. Google Earth stills: few, non-commercial use only, and the
+  // credit must stay next to the picture. Remove them if the app ever gets ads or a price.
+  // Numbers are picture pixels: `at` is the thing itself, `label` the middle of its text,
+  // `area` where to stand (centre x, y, radii, turn in degrees).
+  views: {
+    goolwa: { size: [650, 742], by: 'Vexcel Imaging US, Inc.', date: '2026-02-13', area: [417, 405, 20, 62, 0], marks: [
+      { kind: 'see', label: [170, 295], en: 'Car park', ru: 'Парковка' },
+      { kind: 'see', at: [153, 515], label: [105, 610], en: 'Toilets', ru: 'Туалет' },
+      { kind: 'see', at: [348, 433], label: [170, 405], en: 'Blue-roofed shelter', ru: 'Навес, синяя крыша' },
+      { kind: 'no', at: [335, 75], label: [505, 40], en: 'Boat ramp', ru: 'Лодочный спуск' },
+      { kind: 'no', at: [360, 610], label: [520, 620], en: 'Thick plants', ru: 'Заросли' },
+      { kind: 'stand', at: [433, 405], label: [540, 405], en: 'Stand here', ru: 'Стой здесь' }] },
+    sugars: { size: [700, 675], by: 'Airbus', date: '2023-02-20', area: [280, 487, 95, 20, 33], marks: [
+      { kind: 'see', at: [395, 55], label: [520, 90], en: 'End of the road', ru: 'Конец дороги' },
+      { kind: 'see', at: [375, 265], label: [520, 225], en: 'Path to the beach', ru: 'Тропа к пляжу' },
+      { kind: 'no', label: [160, 585], en: 'Strong current', ru: 'Сильное течение' },
+      { kind: 'stand', at: [300, 490], label: [470, 420], en: 'Stand here', ru: 'Стой здесь' }] },
+    horseshoe: { size: [565, 740], by: 'Vexcel Imaging US, Inc.', date: '2026-02-13', area: [312, 602, 34, 14, -37], marks: [
+      { kind: 'see', at: [225, 225], label: [100, 205], en: 'Car park', ru: 'Парковка' },
+      { kind: 'see', at: [300, 170], label: [435, 205], en: 'Toilets', ru: 'Туалет' },
+      { kind: 'see', at: [260, 435], label: [400, 395], en: 'Walk along the beach', ru: 'Иди вдоль пляжа' },
+      { kind: 'no', at: [325, 675], label: [180, 695], en: 'Rocks', ru: 'Камни' },
+      { kind: 'stand', at: [330, 593], label: [455, 575], en: 'Stand here', ru: 'Стой здесь' }] },
+    foreshore: { size: [650, 675], by: 'Vexcel Imaging US, Inc.', date: '2026-02-13', area: [260, 260, 95, 14, -53], marks: [
+      { kind: 'see', at: [125, 360], label: [105, 415], en: 'Car park', ru: 'Парковка' },
+      { kind: 'see', at: [175, 265], label: [115, 205], en: 'Green field', ru: 'Зелёное поле' },
+      { kind: 'see', at: [335, 95], label: [180, 65], en: 'Car park', ru: 'Парковка' },
+      { kind: 'no', at: [120, 615], label: [320, 620], en: 'Weed on the beach', ru: 'Водоросли' },
+      { kind: 'stand', at: [275, 265], label: [420, 325], en: 'Stand here', ru: 'Стой здесь' }] },
+    causeway: { size: [650, 740], by: 'Vexcel Imaging US, Inc.', date: '2026-02-13', area: [395, 395, 130, 16, 56], marks: [
+      { kind: 'see', at: [20, 80], label: [105, 205], en: 'Car park', ru: 'Парковка' },
+      { kind: 'see', at: [190, 125], label: [330, 65], en: 'Start of the bridge', ru: 'Начало моста' },
+      { kind: 'see', at: [615, 725], label: [500, 695], en: 'To the island', ru: 'К острову' },
+      { kind: 'stand', at: [405, 395], label: [535, 345], en: 'Stand here', ru: 'Стой здесь' }] },
+    screwpile: { size: [900, 545], by: 'Vexcel Imaging US, Inc.', date: '2026-02-13', area: [462, 135, 75, 18, -62], marks: [
+      { kind: 'see', at: [60, 270], label: [190, 160], en: 'From the bridge', ru: 'Дорога от моста' },
+      { kind: 'see', at: [405, 347], label: [450, 460], en: 'Building', ru: 'Здание' },
+      { kind: 'no', at: [690, 240], label: [695, 350], en: 'Breakwater: no', ru: 'Волнорез: нельзя' },
+      { kind: 'stand', at: [470, 120], label: [610, 80], en: 'Stand here', ru: 'Стой здесь' }] },
+    bluff: { size: [860, 670], by: 'Vexcel Imaging US, Inc.', date: '2026-02-13', area: [727, 477, 20, 18, 0], marks: [
+      { kind: 'see', at: [100, 120], label: [270, 70], en: 'Boat ramp', ru: 'Лодочный спуск' },
+      { kind: 'see', at: [145, 215], label: [130, 370], en: 'Car park', ru: 'Парковка' },
+      { kind: 'see', at: [500, 460], label: [300, 490], en: 'Track, about 800 m', ru: 'Грунтовка, около 800 м' },
+      { kind: 'no', at: [810, 550], label: [670, 615], en: 'Rocks and waves', ru: 'Камни и волны' },
+      { kind: 'stand', at: [727, 470], label: [700, 380], en: 'Stand here', ru: 'Стой здесь' }] },
+    inman: { size: [590, 675], by: 'Google, Vexcel Imaging US, Inc.', date: '2026-02-13', area: [275, 115, 85, 13, 3], marks: [
+      { kind: 'no', at: [52, 23], label: [140, 195], en: 'Not from the bridge', ru: 'С моста нельзя' },
+      { kind: 'see', at: [312, 405], label: [120, 435], en: 'Car park', ru: 'Парковка' },
+      { kind: 'see', at: [320, 615], label: [180, 620], en: 'Toilets', ru: 'Туалет' },
+      { kind: 'stand', at: [280, 117], label: [430, 205], en: 'Stand here', ru: 'Стой здесь' }] },
+    milang: { size: [680, 495], by: 'Airbus', date: '2026-03-06', area: [430, 302, 62, 12, 41], marks: [
+      { kind: 'see', at: [152, 93], label: [100, 40], en: 'Toilets', ru: 'Туалет' },
+      { kind: 'see', label: [105, 205], en: 'Car park', ru: 'Парковка' },
+      { kind: 'no', at: [170, 265], label: [170, 350], en: 'Boat ramp', ru: 'Лодочный спуск' },
+      { kind: 'see', at: [358, 240], label: [480, 170], en: 'Start of the jetty', ru: 'Начало причала' },
+      { kind: 'no', at: [610, 420], label: [540, 465], en: 'Far end closed', ru: 'Конец закрыт' },
+      { kind: 'stand', at: [430, 302], label: [560, 270], en: 'Stand here', ru: 'Стой здесь' }] },
+    noarlunga: { size: [1165, 650], by: 'Vexcel Imaging US, Inc.', date: '2023-11-02', area: [535, 333, 105, 20, -8], marks: [
+      { kind: 'no', at: [190, 380], label: [360, 500], en: 'Far half: no', ru: 'Дальше нельзя' },
+      { kind: 'see', at: [945, 376], label: [960, 550], en: 'Toilets', ru: 'Туалет' },
+      { kind: 'see', at: [1110, 386], label: [1000, 230], en: 'Car park', ru: 'Парковка' },
+      { kind: 'stand', at: [535, 333], label: [480, 190], en: 'Stand here', ru: 'Стой здесь' }] },
+    rapid: { size: [485, 746], by: 'Airbus', date: '2026-10-08', area: [212, 276, 100, 11, 84], marks: [
+      { kind: 'no', at: [115, 170], label: [100, 420], en: 'Old jetty: no', ru: 'Старый причал' },
+      { kind: 'see', at: [400, 711], label: [370, 610], en: 'Car park', ru: 'Парковка' },
+      { kind: 'stand', at: [212, 276], label: [350, 276], en: 'Stand here', ru: 'Стой здесь' }] },
+  },
+
+  spots: {
+    goolwa: {
+      name: { en: 'Goolwa, river bank on Barrage Road', ru: 'Гулва, берег реки на Barrage Road' },
+      shore: 'river', lat: -35.5146, lon: 138.7854, zone: 'south', forecast: 0, scene: 'river', sheltered: true, bad: null, fresh: true, bream: true,
+      stand: {
+        en: 'From the car park walk to the blue-roofed shelter and stand on the grass bank behind it, facing the river. Thick plants start further south. Stay clear of the boat ramp.',
+        ru: 'От парковки иди к навесу с синей крышей и вставай за ним на травяном берегу, лицом к реке. Южнее начинаются густые заросли. У лодочного спуска не вставай.' },
+      parking: { en: 'Large public car park, 75-91 Barrage Road. Toilets.', ru: 'Большая парковка, 75-91 Barrage Road. Есть туалеты.' },
+      warn: [
+        { en: 'Plants along parts of the bank: one rod only, or the lines will tangle.', ru: 'Местами у берега заросли: закидывай только одну удочку, иначе всё запутаешь.' },
+        { en: 'Look down before you step: snakes like warm river banks.', ru: 'Смотри под ноги: на тёплом берегу бывают змеи.' },
+      ],
+    },
+    sugars: {
+      name: { en: 'Sugars Beach, Hindmarsh Island', ru: 'Пляж Sugars Beach, остров Хайндмарш' },
+      shore: 'beach', lat: -35.5493, lon: 138.8828, zone: 'south', forecast: 0, scene: 'beach', sheltered: false, bad: null, bream: true,
+      stand: { en: 'From the end of Sugars Avenue take the path to the beach, about 200 m. Stand on dry sand facing the water.', ru: 'От конца Sugars Avenue иди по тропе к пляжу, метров 200. Вставай на сухом песке лицом к воде.' },
+      parking: { en: 'Sealed road all the way, no 4WD needed.', ru: 'Асфальт до конца, внедорожник не нужен.' },
+      warn: [{ en: 'Strong current and moving sand. Do not wade in.', ru: 'Сильное течение, песок уходит из-под ног. В воду не заходи.' }],
+    },
+    horseshoe: {
+      src: ['park'], name: { en: 'Horseshoe Bay jetty, Port Elliot', ru: 'Причал Horseshoe Bay, Порт-Эллиот' },
+      shore: 'jetty', lat: -35.5351, lon: 138.6843, zone: 'south', forecast: 1, scene: 'jetty', sheltered: false, bad: [45, 170],
+      stand: { en: 'On the jetty, south-west end of the bay. Not on the rocks, and not at the east end of the bay: a protected zone starts there.', ru: 'На причале, юго-западный край бухты. Не на камнях и не на восточном краю: там начинается заповедная зона.' },
+      parking: { en: 'Free parking at The Strand, toilets. Fills early in summer.', ru: 'Бесплатная парковка на The Strand, туалеты. Летом занимают рано.' },
+      warn: [{ en: 'Deck can be slippery. Cast away from swimmers.', ru: 'Настил бывает скользким. Закидывай в сторону от купающихся.' }],
+    },
+    foreshore: {
+      name: { en: 'Victor Harbor town beach', ru: 'Городской пляж Виктор-Харбора' },
+      shore: 'beach', lat: -35.5494, lon: 138.6254, zone: 'south', forecast: 1, scene: 'beach', sheltered: false, bad: [45, 170],
+      stand: { en: 'On the sand next to the green sports field, north of the town centre.', ru: 'На песке у зелёного спортивного поля, к северу от центра.' },
+      parking: { en: 'Small car park at the end of the sports field. Toilets in town.', ru: 'Небольшая парковка у края поля. Туалеты в городе.' },
+      warn: [{ en: 'Seagrass near Granite Island: if you pull up weed, move 20 metres.', ru: 'У острова Гранит водоросли: если тащишь траву, отойди метров на 20.' }],
+    },
+    causeway: {
+      name: { en: 'Granite Island causeway, Victor Harbor', ru: 'Мост на остров Гранит, Виктор-Харбор' },
+      shore: 'causeway', lat: -35.5569, lon: 138.6251, car: [-35.55716, 138.62564], zone: 'south', forecast: 1, scene: 'causeway', sheltered: false, bad: [75, 250],
+      stand: { en: 'On the causeway, on the side away from the tram.', ru: 'На мосту, со стороны, где не ходит трамвай.' },
+      parking: { en: 'Council car park at the town end. Flat walk.', ru: 'Парковка у начала моста, дальше пешком по ровному.' },
+      warn: [
+        { en: 'Weed is shallow: keep the hook high in the water.', ru: 'Трава близко к поверхности: держи крючок повыше.' },
+        { en: 'No shade and no shelter. Closed in storms.', ru: 'Нет ни тени, ни укрытия. В шторм закрывают.' },
+      ],
+    },
+    screwpile: {
+      src: ['granite'], name: { en: 'Screwpile Jetty, Granite Island', ru: 'Причал Screwpile, остров Гранит' },
+      shore: 'exposed', lat: -35.5627, lon: 138.6350, car: [-35.55716, 138.62564], zone: 'south', forecast: 1, scene: 'jetty', sheltered: false, bad: [75, 250],
+      stand: { en: 'Walk over the causeway and across the island. Fish from the jetty only: fishing from the breakwater is banned.', ru: 'Перейди мост и остров. Лови только с причала: с волнореза запрещено.' },
+      parking: { en: 'Council car park at the causeway. Long walk, take little.', ru: 'Парковка у начала моста. Идти далеко, бери минимум вещей.' },
+      warn: [{ en: 'Slippery deck, some edges have no rail, water is deep and cold.', ru: 'Скользко, местами нет перил, вода глубокая и холодная.' },
+        { en: 'Penguins live here: stay 5 metres away, no flash.', ru: 'Здесь живут пингвины: не подходи ближе 5 метров, не снимай со вспышкой.' }],
+    },
+    bluff: {
+      name: { en: 'The Bluff jetty, Encounter Bay', ru: 'Причал у The Bluff, Энкаунтер-Бей' },
+      shore: 'jetty', lat: -35.5883, lon: 138.6048, zone: 'south', forecast: 1, scene: 'jetty', sheltered: false, bad: [10, 130],
+      stand: { en: 'Small jetty at the end of the unsealed track, about 800 m past the boat ramp. Few places: come before 8 am. Not on the rocks.', ru: 'Маленький причал в конце грунтовой дороги, метров 800 за лодочным спуском. Мест мало, приезжай до 8 утра. На камни не вставай.' },
+      parking: { en: 'Small car park by the ramp, more on Jagger Road.', ru: 'Небольшая парковка у спуска, запасная на Jagger Road.' },
+      warn: [{ en: 'Do not stop at the pontoons by the boat ramp: the fishing jetty is further, at the point.', ru: 'Не путай с мостками у лодочного спуска: нужный причал дальше, на мысу.' }],
+    },
+    inman: {
+      name: { en: 'Inman River, Victor Harbor', ru: 'Река Инман, Виктор-Харбор' },
+      shore: 'river', lat: -35.5629, lon: 138.6119, zone: 'south', forecast: 1, scene: 'river', sheltered: true, bad: null, noEat: true,
+      stand: { en: 'At the river edge in the reserve, downstream of the bridge. Not from a bridge.', ru: 'У самой реки в парке, ниже моста по течению. Не с моста.' },
+      parking: { en: 'In town, a short walk.', ru: 'В городе, идти недолго.' },
+      warn: [{ en: 'Town river, water quality unknown: wash your hands, do not eat this catch.', ru: 'Река городская, качество воды неизвестно: мой руки, улов отсюда не ешь.' }],
+    },
+    milang: {
+      name: { en: 'Milang jetty, Lake Alexandrina', ru: 'Причал в Миланге, озеро Александрина' },
+      shore: 'lake', lat: -35.4082, lon: 138.9762, zone: 'south', forecast: 4, scene: 'jetty', sheltered: false, bad: [45, 200], fresh: true, bream: true,
+      stand: { en: 'On the long wooden jetty, on the part near the shore. Whole jetty fenced off? Then from the shore beside it. Not from the short pontoons by the car park: boats go in there.', ru: 'На длинном деревянном причале, на ближней к берегу части. Огорожен весь? Тогда с берега рядом. Не с коротких мостков у парковки: там спускают лодки.' },
+      noGo: { en: 'Do not go behind the fence: a ship hit the far end of the jetty in January 2026 and the council closed it.', ru: 'За ограждение не заходи: в январе 2026 в дальний конец причала врезался корабль, совет его закрыл.' }, src: ['jetties'],
+      parking: { en: 'Car park on Woodrow Drive, toilets next to it.', ru: 'Парковка на Woodrow Drive, рядом туалет.' },
+      warn: [
+        { en: 'Water like green paint, or a sign about algae? Do not fish and do not touch the water.', ru: 'Вода как зелёная краска или висит табличка про водоросли (algae)? Не лови и воду не трогай.' },
+        { en: 'Watch your step: planks may be uneven. The lake is open, wind makes short sharp waves.', ru: 'Смотри под ноги: доски бывают неровными. Озеро открытое, ветер быстро поднимает волну.' },
+      ],
+    },
+    wharf: {
+      name: { en: 'Goolwa Wharf, town side', ru: 'Причал Goolwa Wharf, со стороны города' },
+      shore: 'river', lat: -35.5029, lon: 138.7849, zone: 'south', forecast: 0, scene: 'jetty', sheltered: true, bad: null, fresh: true, bream: true,
+      stand: { en: 'On the edge of the wharf, away from the steamer and the tour boats. Not from the big bridge.', ru: 'На краю причала, подальше от парохода и прогулочных катеров. Не с большого моста.' },
+      parking: { en: 'Public car parks around the wharf. Toilets next to it.', ru: 'Общие парковки вокруг причала. Туалет рядом.' },
+      warn: [{ en: 'Boats come and go: wind in and wait while one moors.', ru: 'Подходят катера: смотай леску и подожди, пока причалит.' }, { en: 'Boards and ramps by the water are slippery.', ru: 'Доски и спуски у воды скользкие.' }],
+    },
+    jaralde: {
+      name: { en: 'Jaralde Park, Goolwa', ru: 'Парк Jaralde Park, Гулва' },
+      shore: 'river', lat: -35.5041, lon: 138.7851, zone: 'south', forecast: 0, scene: 'river', sheltered: true, bad: null, fresh: true, bream: true, few: true,
+      stand: { en: 'On the bank in the park, beside the big bridge, not on it.', ru: 'На берегу в парке, рядом с большим мостом, но не на нём.' },
+      parking: { en: 'Parking and toilet at the park.', ru: 'Парковка и туалет у парка.' },
+      warn: [{ en: 'Look down before you step: snakes like warm river banks.', ru: 'Смотри под ноги: на тёплом берегу бывают змеи.' }],
+    },
+    laffin: {
+      name: { en: 'Laffin Point, Liverpool Road, Goolwa North', ru: 'Laffin Point, Liverpool Road, Гулва-Норт' },
+      shore: 'lake', lat: -35.4955, lon: 138.8189, zone: 'south', forecast: 0, scene: 'jetty', sheltered: true, bad: [45, 200], fresh: true, bream: true, few: true,
+      stand: { en: 'On the small public jetty at the boat ramp. Step aside when a boat is launched.', ru: 'На маленьком общем причале у лодочного спуска. Когда спускают лодку, отойди.' },
+      parking: { en: 'A few cars only, no toilet.', ru: 'Места всего на несколько машин, туалета нет.' },
+      warn: [{ en: 'Jetties next to it are private: do not step on them.', ru: 'Соседние причалы частные: на них не заходи.' }, { en: 'Boards and ramps by the water are slippery.', ru: 'Доски и спуски у воды скользкие.' }],
+    },
+    sturt: {
+      name: { en: 'Captain Sturt Parade, Hindmarsh Island', ru: 'Captain Sturt Parade, остров Хайндмарш' },
+      shore: 'river', lat: -35.5019, lon: 138.814, zone: 'south', forecast: 0, scene: 'river', sheltered: true, bad: null, fresh: true, bream: true,
+      stand: { en: 'On the sandy edge beside the beach ramp, facing the channel.', ru: 'На песчаном берегу рядом с пологим спуском, лицом к протоке.' },
+      parking: { en: 'Parking by the ramp, toilet nearby. The bridge to the island is free.', ru: 'Парковка у спуска, туалет недалеко. Мост на остров бесплатный.' },
+      warn: [{ en: 'Boats and swimmers use this shore: look around before every cast.', ru: 'Здесь ходят лодки и купаются: оглядись перед каждым забросом.' }, { en: 'Look down before you step: snakes like warm river banks.', ru: 'Смотри под ноги: на тёплом берегу бывают змеи.' }],
+    },
+    valmai: {
+      name: { en: 'Valmai Reserve, Hindmarsh Island', ru: 'Valmai Reserve, остров Хайндмарш' },
+      shore: 'river', lat: -35.5026, lon: 138.8314, zone: 'south', forecast: 0, scene: 'jetty', sheltered: true, bad: null, fresh: true, bream: true,
+      stand: { en: 'On the small jetty at the end of Valmai Terrace, or on the bank beside it.', ru: 'На маленьком причале в конце Valmai Terrace или на берегу рядом.' },
+      parking: { en: 'Gravel area by the ramp, no toilet.', ru: 'Площадка из гравия у спуска, туалета нет.' },
+      warn: [{ en: 'Homes are next to it: keep quiet, stay out of the gardens.', ru: 'Рядом жилые дома: не шуми, на участки не заходи.' }, { en: 'Boards and ramps by the water are slippery.', ru: 'Доски и спуски у воды скользкие.' }],
+    },
+    clayton: {
+      name: { en: 'Clayton Bay jetty', ru: 'Причал в Клейтон-Бей' },
+      shore: 'lake', lat: -35.4972, lon: 138.9228, zone: 'south', forecast: 0, scene: 'jetty', sheltered: true, bad: [225, 360], fresh: true, bream: true,
+      stand: { en: 'On the bank beside the boat ramp, or on the part of the jetty that is open. Step aside when a boat is launched.', ru: 'На берегу у лодочного спуска или на той части причала, которая открыта. Когда спускают лодку, отойди.' },
+      noGo: { en: 'The end of the jetty burned in December 2026 and is closed. Do not go behind the fence.', ru: 'Конец причала сгорел в декабре 2026 и закрыт. За ограждение не заходи.' }, src: ['clayton'],
+      parking: { en: 'Car park by the ramp, toilet.', ru: 'Парковка у спуска, есть туалет.' },
+      warn: [{ en: 'Water like green paint, or a sign about algae? Do not fish and do not touch the water.', ru: 'Вода как зелёная краска или висит табличка про водоросли (algae)? Не лови и воду не трогай.' }, { en: 'Boards and ramps by the water are slippery.', ru: 'Доски и спуски у воды скользкие.' }],
+    },
+    goolwaBeach: {
+      name: { en: 'Goolwa Beach, end of Beach Road', ru: 'Пляж Goolwa Beach, конец Beach Road' },
+      shore: 'beach', lat: -35.5223, lon: 138.7731, zone: 'south', forecast: 0, scene: 'beach', sheltered: false, bad: [135, 260], bream: true, rough: true,
+      stand: { en: 'On dry sand, away from the flags. Look for a darker, smoother strip of water between the waves: it is deeper, fish go there.', ru: 'На сухом песке, в стороне от флагов. Ищи между волнами полосу темнее и спокойнее: там глубже, туда идёт рыба.' },
+      parking: { en: 'Car park at the end of Beach Road, toilets.', ru: 'Парковка в конце Beach Road, туалеты.' },
+      warn: [{ en: 'Rated 8 of 10 for danger: strong currents pull away from the shore. Stay on dry sand, never go into the water to cast.', ru: 'Опасность 8 из 10: сильные течения уносят от берега. Стой на сухом песке, ради заброса в воду не заходи.' }, { en: 'Park in the car park and walk. Do not drive onto the sand.', ru: 'Машину оставь на парковке и иди пешком. На песок не выезжай.' }],
+    },
+    middleton: {
+      src: ['park'],
+      name: { en: 'Middleton Beach', ru: 'Пляж Мидлтон' },
+      shore: 'beach', lat: -35.5142, lon: 138.7257, zone: 'south', forecast: 0, scene: 'beach', sheltered: false, bad: [135, 260], rough: true,
+      stand: { en: 'From the car park go left along the sand, away from surfers and swimmers. Not to the right, towards Port Elliot: a protected zone starts there.', ru: 'От парковки иди по песку налево, подальше от сёрферов и купающихся. Не направо, к Порт-Эллиоту: там начинается заповедная зона.' },
+      parking: { en: 'Car park at the beach, toilets.', ru: 'Парковка у пляжа, туалеты.' },
+      warn: [{ en: 'Rated 8 of 10 for danger: strong currents pull away from the shore. Stay on dry sand, never go into the water to cast.', ru: 'Опасность 8 из 10: сильные течения уносят от берега. Стой на сухом песке, ради заброса в воду не заходи.' }],
+    },
+    // The sea end lies in Sanctuary Zone 2 of Encounter Marine Park; the first half is 80 m or more away
+    // from it on every side. Measured from the published coordinates, see docs/fishing/fleurieu-spots.md.
+    noarlunga: {
+      src: ['park', 'closures'], name: { en: 'Port Noarlunga jetty', ru: 'Причал Порт-Ноарланга' },
+      shore: 'gulf', lat: -35.1489, lon: 138.4680, zone: 'gulf', forecast: 3, scene: 'jetty', sheltered: false, bad: [225, 315],
+      noGo: { en: 'Fish only from the first half of the jetty, the half nearer the beach. The sea end is in a protected zone: no fishing there.', ru: 'Лови только с первой половины причала, той, что ближе к пляжу. Дальний конец в заповедной зоне: там ловить нельзя.' },
+      stand: { en: 'On the jetty, past the waves but before the middle. Cast short, up to 30 metres: there is protected water on both sides.', ru: 'На причале, за линией волн, но не дальше середины. Кидай недалеко, до 30 метров: по обе стороны начинается заповедная вода.' },
+      parking: { en: 'Large car park behind the beach, off Saltfleet Street. Toilets near the jetty.', ru: 'Большая парковка за пляжем, заезд с Saltfleet Street. Туалет рядом с причалом.' },
+      warn: [{ en: 'Swimmers and divers use this jetty: look down before you cast a line or lower a net.', ru: 'Здесь купаются и ныряют: посмотри вниз, прежде чем закидывать удочку или опускать сетку.' }],
+    },
+    rapid: {
+      src: ['rapid'],
+      name: { en: 'Rapid Bay, new jetty', ru: 'Рапид-Бей, новый причал' },
+      shore: 'gulf', lat: -35.5224, lon: 138.1856, zone: 'gulf', forecast: 2, scene: 'jetty', sheltered: false, bad: [315, 45],
+      noGo: { en: 'Two jetties stand side by side. The old one is broken: do not go onto it or under it.', ru: 'Рядом стоят два причала. Старый разрушен: не заходи ни на него, ни под него.' },
+      stand: { en: 'On the new jetty, the whole one nearest the car park. Cast to the right as you walk out, away from the old jetty.', ru: 'На новом причале, он целый и ближе к парковке. Кидай вправо, если идти от берега, подальше от старого причала.' },
+      parking: { en: 'Car park by the beach near the jetty. Toilets are at the campground, a few minutes on foot.', ru: 'Парковка у пляжа рядом с причалом. Туалет у кемпинга, несколько минут пешком.' },
+      warn: [{ en: 'Water is deep at the end. Divers use this place: look down before every cast.', ru: 'У конца причала глубоко. Здесь ныряют: перед каждым забросом посмотри вниз.' }],
+    },
+  },
+
+  fish: {
+    carp: { name: { en: 'Carp', ru: 'Карп' }, art: 'fish_carp', pest: true, src: ['carp'], look: { en: 'Two whiskers at each corner of the mouth, big scales, one long fin on the back. Smooth skin without scales: a protected catfish, let it go. No whiskers but gold or carp-shaped: may be a goldfish, which must not go back. Check in the SA Fishing app.', ru: 'По два уса в каждом углу рта, крупная чешуя, один длинный плавник на спине. Кожа гладкая, без чешуи: это сом (catfish), он под охраной, отпусти. Усов нет, но рыба золотистая или похожа на карпа: возможно, золотая рыбка, её отпускать нельзя. Проверь в приложении SA Fishing.' },
+      limit: { en: 'No size or number limit. Never put it back: it is a pest and releasing it is illegal.', ru: 'Размер и количество не ограничены. Обратно не отпускать: это вредитель, отпускать запрещено законом.' }, zones: { gulf: { limit: { en: 'No size or number limit. Never put it back: it is a pest and releasing it is illegal.', ru: 'Размер и количество не ограничены. Обратно не отпускать: это вредитель, отпускать запрещено законом.' } } } },
+    tommy: { name: { en: 'Tommy ruff', ru: 'Томми-раф' }, art: 'fish_tommy', src: ['limits'], look: { en: 'Black tips on the tail, big eye, rough scales.', ru: 'Чёрные кончики хвоста, большой глаз, шершавая чешуя.' }, limit: { en: 'Any size, up to 40 a day.', ru: 'Любой размер, до 40 штук в день.' }, zones: { gulf: { limit: { en: 'Any size, up to 40 a day.', ru: 'Любой размер, до 40 штук в день.' } } } },
+    garfish: { name: { en: 'Garfish', ru: 'Гарфиш' }, art: 'fish_garfish', src: ['limits', 'closures'], look: { en: 'Thin as a needle, long lower jaw with a reddish tip.', ru: 'Тонкий, как игла, длинная нижняя челюсть с красноватым кончиком.' }, limit: { en: 'From 23 cm, measured from the upper jaw, not the long lower one. Up to 30 a day. Closed at Cape Jervis and Port Adelaide.', ru: 'От 23 см, мерить от верхней челюсти, а не от длинной нижней. До 30 штук в день. У Кейп-Джервиса и в Порт-Аделаиде закрыто.' }, until: '2027-04-30', zones: { gulf: { closed: true, limit: { en: 'Closed here. Do not fish for it. Caught one by accident? Put it back into the water at once.', ru: 'Здесь ловля запрещена. Попался случайно? Сразу отпусти в воду.' } } } },
+    mullet: { name: { en: 'Mullet', ru: 'Кефаль' }, art: 'fish_mullet', src: ['limits'], look: { en: 'Yellow eye, two separate fins on the back.', ru: 'Жёлтый глаз, на спине два отдельных плавника.' }, limit: { en: 'From 21 cm. Up to 60 a day.', ru: 'От 21 см. До 60 штук в день.' }, zones: { gulf: { limit: { en: 'From 21 cm. Up to 30 a day.', ru: 'От 21 см. До 30 штук в день.' } } } },
+    trout: { name: { en: 'Salmon trout', ru: 'Молодой лосось' }, art: 'fish_trout', src: ['limits'], look: { en: 'Yellow side fin, golden spots, no black tips on the tail, smooth scales.', ru: 'Жёлтый боковой плавник, золотистые пятна, хвост без чёрных кончиков, чешуя гладкая.' }, limit: { en: 'From 21 cm. 21-35 cm: up to 20 a day. Longer than 35 cm: up to 10 a day.', ru: 'От 21 см. 21-35 см: до 20 штук в день. Длиннее 35 см: до 10 штук в день.' }, zones: { gulf: { limit: { en: 'From 21 cm. 21-35 cm: up to 20 a day. Longer than 35 cm: up to 10 a day.', ru: 'От 21 см. 21-35 см: до 20 штук в день. Длиннее 35 см: до 10 штук в день.' } } } },
+    squid: { name: { en: 'Squid', ru: 'Кальмар' }, art: 'fish_squid', src: ['limits', 'closures'], look: { en: 'Fins run along the whole body, widest in the middle.', ru: 'Плавники вдоль всего тела, шире всего посередине.' }, limit: { en: 'Up to 15 a day, squid and cuttlefish counted together. Open here, but closed at Cape Jervis and Port Adelaide.', ru: 'До 15 в день, кальмар и каракатица вместе. Здесь можно, но у Кейп-Джервиса и в Порт-Аделаиде закрыто.' }, until: '2027-04-30', zones: { gulf: { closed: true, limit: { en: 'Closed here. Do not fish for it. Caught one by accident? Put it back into the water at once.', ru: 'Здесь ловля запрещена. Попался случайно? Сразу отпусти в воду.' } } } },
+    salmon: { name: { en: 'Australian salmon', ru: 'Крупный лосось' }, art: 'fish_salmon', src: ['limits'], look: { en: 'Yellow side fin, dark blue-green back, deep fork in the tail with a dark edge. The young ones are called salmon trout.', ru: 'Жёлтый боковой плавник, тёмная сине-зелёная спина, хвост с глубоким вырезом и тёмным краем. Молодых здесь называют salmon trout.' }, limit: { en: 'From 21 cm. 21-35 cm: up to 20 a day. Longer than 35 cm: up to 10 a day.', ru: 'От 21 см. 21-35 см: до 20 штук в день. Длиннее 35 см: до 10 штук в день.' }, zones: { gulf: { limit: { en: 'From 21 cm. 21-35 cm: up to 20 a day. Longer than 35 cm: up to 10 a day.', ru: 'От 21 см. 21-35 см: до 20 штук в день. Длиннее 35 см: до 10 штук в день.' } } } },
+    mulloway: { name: { en: 'Mulloway', ru: 'Малуэй' }, art: 'fish_mulloway', src: ['mulloway'], look: { en: 'Row of pearly spots along the side, black spot at the side fin, tail not forked.', ru: 'Ряд жемчужных пятен вдоль бока, чёрное пятно у бокового плавника, хвост без выреза.' }, limit: { en: 'In the sea and on ocean beaches: from 82 cm, up to 2 a day. In the Coorong, and Sugars Beach belongs to it: 46-82 cm up to 10 a day, longer than 82 cm up to 2. A smaller one goes back at once.', ru: 'В море и на океанских пляжах: от 82 см, до 2 штук в день. В Куронге (Coorong), и Sugars Beach тоже к нему относится: 46-82 см до 10 штук в день, длиннее 82 см до 2. Меньше: сразу отпусти.' }, zones: { gulf: { limit: { en: 'From 82 cm, up to 2 a day. A smaller one goes back at once.', ru: 'От 82 см, до 2 штук в день. Меньше: сразу отпусти.' } } } },
+    flathead: { name: { en: 'Flathead', ru: 'Плоскоголов' }, art: 'fish_flathead', src: ['flathead'], look: { en: 'Flat wide head, long body, lies on the sand. Sharp spines by the gills: hold it in a wet towel.', ru: 'Плоская широкая голова, длинное тело, лежит на песке. У жабр острые шипы: держи мокрым полотенцем.' }, limit: { en: 'From 30 cm. Up to 10 a day.', ru: 'От 30 см. До 10 штук в день.' }, zones: { gulf: { limit: { en: 'From 30 cm. Up to 5 a day.', ru: 'От 30 см. До 5 штук в день.' } } } },
+    blue_crab: { name: { en: 'Blue swimmer crab', ru: 'Синий краб' }, art: 'fish_crab', src: ['crab', 'nets'], look: { en: 'One very long spine on each side of the shell. The male is blue, the female brown and mottled. The back legs are flat like paddles.', ru: 'По бокам панциря по одному очень длинному шипу. Самец синий, самка бурая в пятнах. Задние ноги плоские, как вёсла.' }, limit: { en: 'From 11 cm between the bases of the two longest spines. Up to 20 a day, blue and sand crabs counted together. With eggs outside, under the belly: back into the water at once.', ru: 'От 11 см между основаниями двух самых длинных шипов. До 20 в день, синих и песчаных вместе. С икрой снаружи, под брюхом: сразу отпусти.' }, zones: { gulf: { limit: { en: 'From 11 cm between the bases of the two longest spines. Up to 20 a day. Even one sand crab among them? Stop at 10 crabs in all. With eggs outside, under the belly: back into the water at once.', ru: 'От 11 см между основаниями двух самых длинных шипов. До 20 в день. Среди них есть хоть один песчаный краб? Остановись на 10 крабах всего. С икрой снаружи, под брюхом: сразу отпусти.' } } } },
+    sand_crab: { name: { en: 'Sand crab', ru: 'Песчаный краб' }, art: 'fish_sandcrab', src: ['sandcrab', 'nets'], look: { en: 'Two dark red spots near the back edge of the shell, no long spines on the sides. Many are too small to keep.', ru: 'Два тёмно-красных пятна у заднего края панциря, длинных шипов по бокам нет. Многие слишком маленькие, их надо отпускать.' }, limit: { en: 'From 10 cm across the widest part of the shell. Up to 20 a day, blue and sand crabs counted together. With eggs outside, under the belly: back into the water at once.', ru: 'От 10 см в самом широком месте панциря. До 20 в день, синих и песчаных вместе. С икрой снаружи, под брюхом: сразу отпусти.' }, zones: { gulf: { limit: { en: 'From 10 cm across the widest part of the shell. Stop at 10 crabs a day in all, blue ones counted too. With eggs outside, under the belly: back into the water at once.', ru: 'От 10 см в самом широком месте панциря. Остановись на 10 крабах в день всего, считая и синих. С икрой снаружи, под брюхом: сразу отпусти.' } } } },
+    yellowfin_whiting: { name: { en: 'Yellowfin whiting', ru: 'Желтопёрый уайтинг' }, art: 'fish_whiting', src: ['whiting', 'kgw', 'silver'], look: { en: 'Long nose, long thin body with small scales, plain sandy back, yellow fins under the belly. No scales and a beak like a parrot? A toadfish, deadly poison: do not touch it, cut the line.', ru: 'Длинный нос, длинное тонкое тело в мелкой чешуе, песочная спина без рисунка, снизу жёлтые плавники. Чешуи нет, а рот как клюв попугая? Это рыба-жаба (toadfish), она смертельно ядовита: не трогай, обрежь леску.' }, limit: { en: 'From 24 cm. Up to 20 a day. Brown spots along the sides? That is a King George whiting: from 32 cm, up to 10 a day. Scales, no beak and a silver stripe along the side? A silver whiting: any size, no number limit.', ru: 'От 24 см. До 20 штук в день. По бокам коричневые точки? Это уайтинг King George: от 32 см, до 10 штук в день. Чешуя есть, клюва нет, вдоль бока серебряная полоса? Это серебристый уайтинг: любой размер, количество не ограничено.' }, zones: { gulf: { limit: { en: 'From 24 cm. Up to 10 a day. Brown spots along the sides? That is a King George whiting: from 32 cm, up to 5 a day, and none at all from 1 March to 30 June. Scales, no beak and a silver stripe along the side? A silver whiting: any size, no number limit.', ru: 'От 24 см. До 10 штук в день. По бокам коричневые точки? Это уайтинг King George: от 32 см, до 5 штук в день, а с 1 марта по 30 июня нельзя совсем. Чешуя есть, клюва нет, вдоль бока серебряная полоса? Это серебристый уайтинг: любой размер, количество не ограничено.' } } } },
+    bream: { name: { en: 'Black bream', ru: 'Чёрный лещ' }, art: 'fish_bream', src: ['limits', 'breamLaw', 'breamHold'], look: { en: 'Tall bronze body, strong spines in the back fin, small mouth.', ru: 'Высокое бронзовое тело, крепкие шипы в спинном плавнике, маленький рот.' }, limit: { en: 'From 30 cm. Up to 10 a day. Closed from 1 August to 31 January in the Lakes, the river at Goolwa, the Coorong and on the ocean beach from Beach Road, Goolwa, towards the Murray Mouth.', ru: 'От 30 см. До 10 штук в день. С 1 августа по 31 января закрыт в озёрах, в реке у Гулвы, в Куронге и на океанском пляже от Beach Road в Гулве в сторону устья Муррея.' }, zones: { gulf: { limit: { en: 'From 30 cm. Up to 5 a day.', ru: 'От 30 см. До 5 штук в день.' } } } },
+    redfin: { name: { en: 'Redfin', ru: 'Редфин' }, art: 'fish_redfin', pest: true, src: ['pests'], look: { en: 'Dark stripes on the sides, red fins below, hump behind the head. Sharp spines on the back.', ru: 'Тёмные полосы на боках, снизу красные плавники, горб за головой. На спине острые шипы.' }, limit: { en: 'No limit found in the tables. Do not put it back: it is an introduced fish.', ru: 'В таблицах лимита нет. Обратно не отпускай: это завезённая рыба.' } },
+    perch: { name: { en: 'Golden perch', ru: 'Золотой окунь' }, art: 'fish_perch', src: ['limits'], look: { en: 'Bronze or yellow, hollow forehead with a hump behind it, round tail. Also called callop. Grey, with a small head? May be a silver perch: protected, let it go.', ru: 'Бронзовый или жёлтый, лоб вогнутый, за ним горб, хвост круглый. Здесь его зовут ещё callop. Серый, с маленькой головой? Это может быть silver perch: он под охраной, отпусти.' }, limit: { en: 'From 33 cm. Up to 5 a day, in reservoirs up to 2.', ru: 'От 33 см. До 5 штук в день, в водохранилищах до 2.' } },
+    cod: { name: { en: 'Murray cod', ru: 'Муррейская треска' }, art: 'fish_cod', closed: true, src: ['cod', 'codLaw'], look: { en: 'Green marble pattern, wide head, round tail.', ru: 'Зелёный мраморный рисунок, широкая голова, круглый хвост.' }, limit: { en: 'May not be caught or kept in the Lakes and at Goolwa, all year. Caught by accident: let it go at once. In the river above Wellington: 1 January to 31 July, only to let it go.', ru: 'В озёрах и у Гулвы нельзя ни ловить, ни забирать круглый год. Попалась случайно: сразу отпусти. В реке выше Веллингтона: ловить можно с 1 января по 31 июля, но каждую надо отпустить.' } },
+  },
+
+  // price: null = not known. 0 = not bought. priceChecked: day the price was last seen, search results only.
+  priceChecked: '2026-12-24',
+  // `price` is for one, `count` is how many to buy.
+  items: {
+    rod: { name: { en: 'Rod with reel and line, 6 to 7 ft', ru: 'Удочка с катушкой и леской, 6-7 ft' }, ask: 'spinning combo 6 to 7 ft, casts 7-28 g, with mono line 6-8 lb', kind: 'tackle', shop: 'BCF', price: 40 },
+    hook6: { name: { en: 'Hooks, long shank, size 6', ru: 'Крючки с длинной ножкой, размер 6' }, ask: 'long shank hooks size 6', kind: 'tackle', shop: 'BCF', price: 5 },
+    hook12: { name: { en: 'Hooks, long shank, size 10 or 12', ru: 'Крючки с длинной ножкой, размер 10 или 12' }, ask: 'long shank hooks size 10', kind: 'tackle', shop: null, price: null },
+    ball: { name: { en: 'Ball sinkers, smallest', ru: 'Грузила-шарики с дыркой, самые маленькие' }, ask: 'ball sinkers size 00 to 2', kind: 'tackle', shop: 'BCF', price: 7 },
+    ball2: { name: { en: 'Ball sinkers, 7 to 10 g', ru: 'Грузила-шарики с дыркой, 7-10 г' }, ask: 'ball sinkers, about 7 to 10 g', kind: 'tackle', shop: null, price: null },
+    swivel: { name: { en: 'Small swivels: two rings that stop the line twisting', ru: 'Маленькие вертлюжки: два колечка, чтобы леска не скручивалась' }, ask: 'small swivels', kind: 'tackle', shop: 'BCF', price: 4 },
+    float: { name: { en: 'Pencil float, float stops and split shot', ru: 'Поплавок-карандаш, стопоры и мелкие дробинки' }, ask: 'pencil float, float stops, split shot', kind: 'tackle', shop: 'BCF', price: 17 },
+    ready: { name: { en: 'Two ready rigs with two hooks each: one to spare', ru: 'Две готовые оснастки по два крючка: одна про запас' }, ask: 'mullet or whiting paternoster rig, hook 6 to 8', kind: 'tackle', shop: 'BCF', price: 5.5, count: 2 },
+    star: { name: { en: 'Star sinkers, 28 g (1 oz), not heavier', ru: 'Грузила-звёздочки, 28 г (1 oz), не тяжелее' }, ask: 'star sinkers 1 oz', kind: 'tackle', shop: null, price: null },
+    jig: { name: { en: 'Two squid jigs, size 2.5 or 3.0: one to spare', ru: 'Две кальмарницы, размер 2.5 или 3.0: одна про запас' }, ask: 'squid jig 2.5 or 3.0', kind: 'tackle', shop: 'BCF', price: 13, count: 2 },
+    pliers: { name: { en: 'Long-nose pliers, to take the hook out', ru: 'Длинные тонкие плоскогубцы, чтобы вынимать крючок' }, ask: 'long nose pliers', kind: 'tackle', shop: null, price: null },
+    bread: { name: { en: 'Cheapest white bread', ru: 'Самый дешёвый белый хлеб' }, ask: 'white bread', kind: 'food', shop: 'Woolworths', price: 2.8 },
+    corn: { name: { en: 'Tin of corn', ru: 'Банка кукурузы' }, ask: 'corn kernels 420g', kind: 'food', shop: 'Coles', price: 1, checked: '2026-12-26' },
+    pancake: { name: { en: 'Ready-made pancakes, one more bait to try', ru: 'Готовые блины, ещё одна наживка на пробу' }, ask: 'pancakes 6 pack', kind: 'food', shop: 'Coles', price: 5.7, checked: '2026-12-26' },
+    prawn: { name: { en: 'Frozen bait prawns, from the tackle shop. Not from the supermarket: those can carry a prawn disease', ru: 'Мороженые креветки для наживки, из магазина снастей. Не из супермаркета: те могут занести болезнь креветок' }, ask: 'frozen Australian bait prawns', kind: 'tackle', shop: null, price: null },
+    worm: { name: { en: 'Garden worms, or live bait worms from the tackle shop', ru: 'Дождевые черви или живые черви для наживки из магазина снастей' }, ask: 'live bait worms', kind: 'tackle', shop: null, price: null },
+    crabnet: { name: { en: 'One or two drop nets for crabs: two rings with netting between them. No more than 3 a person', ru: 'Одна или две сетки на краба (drop net): два кольца, между ними сеть. Больше 3 на человека нельзя' }, ask: 'drop nets for blue swimmer crabs from a jetty, with bait clips', kind: 'tackle', shop: null, price: null },
+    crabrope: { name: { en: 'Rope for each net, 10 metres, if the net comes without it', ru: 'Верёвка на каждую сетку, 10 метров, если она не идёт в комплекте' }, ask: '10 metres of rope for a crab net', kind: 'tackle', shop: null, price: null },
+    crabbait: { name: { en: 'Fish heads for bait. Heads of fish you caught yourself will do; a carp head only from South Australian water and frozen first. Not from the supermarket or a fish shop: seafood sold as food is banned as bait', ru: 'Рыбьи головы для наживки. Подойдут и от рыбы, которую поймал сам; голова карпа только из воды Южной Австралии и сначала замороженная. Не из супермаркета и не из рыбного магазина: морепродукты, купленные для еды, на наживку нельзя' }, ask: 'fish heads for crab bait', kind: 'tackle', shop: null, price: null },
+    crabice: { name: { en: 'Cool bag, two bags of ice, string, and a clean 2 litre bottle: fill it with sea water at the beach', ru: 'Сумка-холодильник, два пакета льда, бечёвка и чистая бутылка на 2 литра: набери в неё морской воды у пляжа' }, ask: null, kind: null, shop: null, price: 0 },
+    crabgauge: { name: { en: 'Crab measure for South Australia. None there? A ruler will do', ru: 'Мерка для краба, для Южной Австралии. Нет? Хватит линейки' }, ask: 'crab measure for South Australia', kind: 'tackle', shop: null, price: null },
+    crabhome: { name: { en: 'From home: bucket, long kitchen tongs, thick gloves, closed shoes, ruler, scissors, old towel, plasters, wide bandage, water, sunscreen. On the phone: the SA Fishing app', ru: 'Из дома: ведро, длинные кухонные щипцы, толстые перчатки, закрытая обувь, линейка, ножницы, старое полотенце, пластырь, широкий бинт, вода, крем от солнца. На телефон: приложение SA Fishing' }, ask: null, kind: null, shop: null, price: 0 },
+    seaworm: { name: { en: 'Sea worms for bait, live or preserved. None there? Frozen bait prawns, also from the tackle shop, not from the supermarket', ru: 'Морские черви для наживки, живые или в банке. Нет? Тогда мороженые креветки для наживки, тоже из магазина снастей, не из супермаркета' }, ask: 'beach worms or bait prawns for whiting', kind: 'tackle', shop: null, price: null },
+    hook2: { name: { en: 'Hooks, size 2', ru: 'Крючки, размер 2' }, ask: 'bait hooks size 2', kind: 'tackle', shop: null, price: null },
+    hook10: { name: { en: 'Hooks, size 1/0: bigger than size 1', ru: 'Крючки, размер 1/0: крупнее, чем размер 1' }, ask: 'bait hooks size 1/0', kind: 'tackle', shop: null, price: null },
+    hook60: { name: { en: 'Hooks, size 6/0 to 8/0: big and strong', ru: 'Крючки, размер от 6/0 до 8/0: большие и крепкие' }, ask: 'octopus hooks 6/0', kind: 'tackle', shop: null, price: null },
+    plastic: { name: { en: 'Small soft lures with a weighted hook, 5-7 cm', ru: 'Маленькие мягкие приманки с крючком и грузиком, 5-7 см' }, ask: 'small soft plastics with jig heads for redfin', kind: 'tackle', shop: null, price: null },
+    strip: { name: { en: 'Frozen squid for bait, from the tackle shop', ru: 'Мороженый кальмар для наживки, из магазина снастей' }, ask: 'frozen bait squid', kind: 'tackle', shop: null, price: null },
+    pilchard: { name: { en: 'Frozen pilchards for bait', ru: 'Мороженые сардины (pilchards) для наживки' }, ask: 'frozen pilchards', kind: 'tackle', shop: null, price: null },
+    surfrod: { name: { en: 'Surf rod with reel, 3.5 to 4 m, line 10 kg or stronger', ru: 'Длинная удочка для прибоя с катушкой, 3,5-4 м, леска от 10 кг' }, ask: 'surf combo 12 ft, line 10 kg or stronger', kind: 'tackle', shop: null, price: null },
+    heavy: { name: { en: 'Sinkers with a hole, 60 to 120 g', ru: 'Грузила с дыркой, 60-120 г' }, ask: 'surf sinkers with a hole, 60 to 120 g', kind: 'tackle', shop: null, price: null },
+    swivel2: { name: { en: 'Strong swivels for 20 kg', ru: 'Крепкие вертлюжки на 20 кг' }, ask: 'swivels rated 20 kg', kind: 'tackle', shop: null, price: null },
+    slug: { name: { en: 'Two metal lures for salmon, 40-60 g: one to spare', ru: 'Две металлические приманки на лосося, 40-60 г: одна про запас' }, ask: 'metal slugs for salmon, 40 to 60 g', kind: 'tackle', shop: null, price: null, count: 2 },
+    ice: { name: { en: 'Cool bag with ice', ru: 'Сумка-холодильник со льдом' }, ask: null, kind: null, shop: null, price: 0 },
+    torch: { name: { en: 'Head torch: you arrive or walk back in the dark', ru: 'Налобный фонарь: приедешь или вернёшься в темноте' }, ask: null, kind: null, shop: null, price: 0 },
+    home: { name: { en: 'From home: bucket, old towel, knife or scissors, ruler, plasters, wide bandage, water, sunscreen. On the phone: the SA Fishing app, to look up a fish you do not know', ru: 'Из дома: ведро, старое полотенце, нож или ножницы, линейка, пластырь, широкий бинт, вода, крем от солнца. На телефон: приложение SA Fishing, чтобы узнать незнакомую рыбу' }, ask: null, kind: null, shop: null, price: 0 },
+  },
+
+  // "Something went wrong": short help that opens from the steps at the water. A step takes its text from the film or has its own.
+  // Sources: docs/fishing/08-troubles.md.
+  // `not`: ways of fishing where it cannot happen. `carp` replaces a step, or only its text, for carp. `tel`: phone number, `telFor`: when to call it.
+  troubles: {
+    finger: {
+      name: { en: 'Hook in the skin or in the eye', ru: 'Крючок в коже или в глазу' }, short: { en: 'Hook in the skin', ru: 'Крючок в коже' },
+      steps: [
+        { art: 'hurtCut', en: 'In the eye or near it? Do not touch it, do not press. Call an ambulance. Anywhere else: do not pull. Cut the line, so that nothing tugs at the hook.', ru: 'В глазу или рядом? Не трогай и не нажимай. Вызывай скорую. В другом месте: не дёргай. Обрежь леску, чтобы ничто не тянуло крючок.', tel: '000', telFor: { en: 'Hook in the eye', ru: 'Крючок в глазу' } },
+        { art: 'hurtBarb', en: 'In the face or in a joint? Do not pull, tap Next. Wash your hands and the skin. Find the barb: the small spike behind the point. All of it outside the skin? Only then pull the hook back out the way it went in.', ru: 'В лице или в суставе? Не тяни, жми «Дальше». Вымой руки и кожу. Найди зазубрину: маленький шип за кончиком крючка. Она вся снаружи, над кожей? Только тогда вынь крючок назад, тем же путём, каким вошёл.' },
+        { art: 'hurtDeep', en: 'Barb under the skin, hook deep, in a joint or in the face? Do not pull it out. Put soft cloth around it, bandage without pressing on it, go to a doctor now. Not sure? Ask a nurse, day or night.', ru: 'Зазубрина под кожей, крючок глубоко, в суставе или в лице? Не вынимай. Обложи мягкой тканью, забинтуй, не нажимая на крючок, и сразу к врачу. Сомневаешься? Спроси медсестру, днём и ночью.', tel: '1800 022 222', telFor: { en: 'Nurse', ru: 'Медсестра' } },
+        { art: 'hurtWash', en: 'Hook out? Press a clean cloth on it for 5 minutes. Rinse with clean drinking water, put on a plaster. Blood spurts or will not stop? Keep pressing and call.', ru: 'Крючок вышел? Прижми чистую ткань на 5 минут. Промой чистой питьевой водой, заклей пластырем. Кровь бьёт струёй или не останавливается? Прижимай и звони.', tel: '000', telFor: { en: 'Blood will not stop', ru: 'Кровь не остановить' } },
+        { art: 'hurtShot', en: 'Last tetanus shot more than 5 years ago, fewer than 3 shots in your life, or not sure? See a doctor within a day. Later red, swollen, hot, pus or fever: go too.', ru: 'Прививка от столбняка была больше 5 лет назад, всего их меньше 3 или не помнишь? К врачу в течение суток. Позже покраснело, распухло, горячее, гной или температура: тоже к врачу.' },
+      ],
+    },
+    wind: {
+      name: { en: 'Wind in the face', ru: 'Ветер в лицо' }, short: { en: 'Wind in the face', ru: 'Ветер в лицо' },
+      steps: [
+        { art: 'storm', en: 'First look around. Waves reach your feet, gusts push you, thunder? Pack up and leave, away from the edge.', ru: 'Сначала осмотрись. Волна достаёт до ног, порывы толкают, гремит гром? Собирайся и уходи, подальше от края.' },
+        { art: 'cast4', en: 'Nothing like that? Cast shorter and lower: the line flies under the wind. Nobody next to you, glasses on: the wind can bring the hook back.', ru: 'Ничего такого нет? Кидай ближе и ниже: леска пройдёт под ветром. Рядом никого, очки надень: ветер может вернуть крючок.' },
+        { art: 'any_pier', map: true, en: 'Still blown back? Go where the wind is behind you: the other side of a point, behind a wall, a river or a sheltered bay.', ru: 'Всё равно сносит? Перейди туда, где ветер в спину: на другую сторону мыса, за стенку, на реку или в закрытую бухту.' },
+      ],
+    },
+    // `kin`: shown behind one button, with a piece of the film as a face: [film, moment, viewBox], or a still. `only`: this method alone. `alone`: opened from its own button only.
+    // Only for the crab net. Own judgement; for the pinch also general advice on crabs, docs/fishing/guides/crab.md.
+    pinch: {
+      name: { en: 'The crab holds my finger', ru: 'Краб вцепился в палец' }, short: { en: 'Crab pinch', ru: 'Краб вцепился' }, only: 'crab',
+      steps: [
+        { art: 'crabPinch', en: 'Do not pull and do not shake: it only grips harder. Rest the crab on the deck and keep still. A bucket of sea water at hand? Put the hand with the crab in it. Usually it lets go by itself.', ru: 'Не дёргай и не тряси: он сожмёт сильнее. Поставь краба на настил и не шевелись. Рядом ведро с морской водой? Опусти руку с крабом туда. Обычно он отпускает сам.' },
+        { art: 'hurtWash', en: 'Free? Press a clean cloth on the cut for 5 minutes. Rinse with clean drinking water, put on a plaster. Blood will not stop, the cut is deep or the finger does not bend? See a doctor.', ru: 'Отпустил? Прижми к ранке чистую ткань на 5 минут. Промой чистой питьевой водой, заклей пластырем. Кровь не останавливается, рана глубокая или палец не гнётся? Иди к врачу.' },
+      ],
+    },
+    netStuck: {
+      name: { en: 'The net is stuck on the bottom', ru: 'Сетка застряла на дне' }, short: { en: 'Net stuck', ru: 'Сетка застряла' }, only: 'crab',
+      steps: [
+        { art: 'crabStuck', en: 'Give the rope slack, walk a few steps along the jetty and pull from the other side. Do not wrap the rope round your hand, do not lean over the rail.', ru: 'Ослабь верёвку, пройди несколько шагов по причалу и потяни с другой стороны. На руку верёвку не наматывай, через перила не перегибайся.' },
+        { art: 'crabStuck', en: 'Still stuck? Do not climb down and do not go into the water. Ask another angler to pull with you. No use: cut the rope as low as you can reach safely and take the rest home.', ru: 'Не идёт? Не спускайся и в воду не лезь. Попроси другого рыбака потянуть вместе. Не помогло: обрежь верёвку как можно ниже, но без риска, остаток забери домой.' },
+      ],
+    },
+    loose: {
+      name: { en: 'The crab runs about on the deck', ru: 'Краб бегает по настилу' }, short: { en: 'Crab on the deck', ru: 'Краб на настиле' }, only: 'crab',
+      steps: [{ art: 'crabHold', en: 'Children away, shoes on. Put the wet towel over it: it stops. Take it with the tongs from behind, across the shell.', ru: 'Детей в сторону, обувь не снимай. Накинь мокрое полотенце: он замрёт. Бери щипцами сзади, поперёк панциря.' }],
+    },
+    octopus: {
+      name: { en: 'Octopus', ru: 'Осьминог' }, short: { en: 'Octopus', ru: 'Осьминог' }, not: ['carp'], kin: ['octopus', 3.6, '0 70 220 200'],
+      films: ['octopus', 'octopus'],
+      steps: [
+        { film: 0, tel: '000', telFor: { en: 'Bitten? Call', ru: 'Укусил? Звони' } }, { film: 1, crab: { art: 'crabNet', en: 'Do not reach in, not even with gloves on. Lower the net back to the bottom and leave the rope loose for 10 minutes. Pull up and look: still there? Lower it again and ask other anglers for help.', ru: 'Не суй руку в сетку, даже в перчатке. Опусти сетку обратно на дно и оставь верёвку свободной на 10 минут. Подними и посмотри: он ещё там? Опусти снова и позови на помощь других рыбаков.' } },
+        { art: 'biteStill', en: 'Bitten, or not sure? It often does not hurt. Call an ambulance now, loudspeaker on. Shout for help. Lie down away from the edge, do not walk.', ru: 'Укусил или не уверен? Часто это не больно. Сразу звони в скорую, включи громкую связь. Зови людей. Ляг подальше от края, не ходи.', tel: '000', telFor: { en: 'Ambulance', ru: 'Скорая' } },
+        { film: 2 },
+        { art: 'biteBreath', en: 'Numb mouth, tight chest, hard to breathe: this is the poison. Somebody else does not respond or does not breathe normally? Press hard and fast on the middle of the chest. Trained? Give breaths too. Do not stop, 000 will guide you.', ru: 'Немеет рот, сдавило грудь, трудно дышать: это действует яд. Другой не отвечает или не дышит нормально? Сильно и часто нажимай на середину груди. Умеешь? Делай и вдохи. Не останавливайся, 000 подскажет.', tel: '000', telFor: { en: 'Ambulance', ru: 'Скорая' } },
+      ],
+    },
+    ray: {
+      name: { en: 'Ray or shark', ru: 'Скат или акула' }, short: { en: 'Ray or shark', ru: 'Скат или акула' }, not: ['carp'], kin: ['ray', 1, '40 20 280 280'],
+      films: ['ray', 'ray'],
+      steps: [
+        { film: 0, jump: { to: 2, en: 'Already pricked', ru: 'Уже укололо' } }, { film: 1, crab: { art: 'crabNet', en: 'Do not reach in, not even with gloves on. Lower the net back to the bottom and leave the rope loose for 10 minutes. Pull up and look: still there? Lower it again and ask other anglers for help.', ru: 'Не суй руку в сетку, даже в перчатке. Опусти сетку обратно на дно и оставь верёвку свободной на 10 минут. Подними и посмотри: он ещё там? Опусти снова и позови на помощь других рыбаков.' } },
+        { art: 'stingDoc', en: 'It pricked you? Heavy bleeding: press the wound, not the spine itself. Will not stop, or chest, belly or neck, hard to breathe, feeling faint? Call an ambulance. Deep wound, spine inside or strong pain? Do not pull the spine out, go to hospital, let somebody else drive.', ru: 'Укололо? Сильная кровь: прижми рану, но не сам шип. Не останавливается, ранило в грудь, живот или шею, трудно дышать, темнеет в глазах? Звони в скорую. Рана глубокая, внутри шип или сильно болит? Шип не вынимай, в больницу, за руль пусть сядет другой.', tel: '000', telFor: { en: 'Ambulance', ru: 'Скорая' } },
+        { art: 'stingHot', en: 'None of that? Rinse. Hold in hot water, about 45\u00a0°C, up to 90 minutes. Test it with the other hand, do not scald yourself. No tight bandage. No hot water here? Call the poisons line, they will tell you what to do.', ru: 'Ничего такого? Промой. Держи в горячей воде, около 45\u00a0°C, до 90 минут. Проверь её другой рукой, не ошпарься. Туго не бинтуй. Горячей воды нет? Позвони на линию помощи при ядах, там скажут, что делать.', tel: '13 11 26', telFor: { en: 'Poisons advice', ru: 'Помощь при ядах' } },
+      ],
+    },
+    spiny: {
+      name: { en: 'Fish with spines', ru: 'Колючая рыба' }, short: { en: 'Spiny fish', ru: 'Колючая рыба' }, not: ['carp'], kin: ['spiny', 1, '50 80 270 220'],
+      films: ['spiny', 'spiny'],
+      steps: [
+        { film: 0, jump: { to: 2, en: 'Already pricked', ru: 'Уже укололо' } }, { film: 1, crab: { art: 'crabNet', en: 'Do not reach in, not even with gloves on. Lower the net back to the bottom and leave the rope loose for 10 minutes. Pull up and look: still there? Lower it again and ask other anglers for help.', ru: 'Не суй руку в сетку, даже в перчатке. Опусти сетку обратно на дно и оставь верёвку свободной на 10 минут. Подними и посмотри: он ещё там? Опусти снова и позови на помощь других рыбаков.' } },
+        { art: 'stingDoc', en: 'It pricked you? Heavy bleeding: press the wound, not the spine itself. Will not stop, or chest, belly or neck, hard to breathe, feeling faint? Call an ambulance. Deep wound, spine inside or strong pain? Do not pull the spine out, go to hospital, let somebody else drive.', ru: 'Укололо? Сильная кровь: прижми рану, но не сам шип. Не останавливается, ранило в грудь, живот или шею, трудно дышать, темнеет в глазах? Звони в скорую. Рана глубокая, внутри шип или сильно болит? Шип не вынимай, в больницу, за руль пусть сядет другой.', tel: '000', telFor: { en: 'Ambulance', ru: 'Скорая' } },
+        { art: 'stingHot', en: 'None of that? Rinse. Hold in hot water, about 45\u00a0°C, up to 90 minutes. Test it with the other hand, do not scald yourself. No tight bandage. No hot water here? Call the poisons line, they will tell you what to do.', ru: 'Ничего такого? Промой. Держи в горячей воде, около 45\u00a0°C, до 90 минут. Проверь её другой рукой, не ошпарься. Туго не бинтуй. Горячей воды нет? Позвони на линию помощи при ядах, там скажут, что делать.', tel: '13 11 26', telFor: { en: 'Poisons advice', ru: 'Помощь при ядах' } },
+      ],
+    },
+    toad: {
+      name: { en: 'Fish that blows up like a ball', ru: 'Рыба раздувается шаром' }, short: { en: 'Toadfish', ru: 'Рыба-жаба' }, not: ['carp'], kin: ['toad', 3, '50 20 270 230'],
+      films: ['toad', 'toad'],
+      steps: [
+        { film: 0, jump: { to: 3, en: 'Already eaten', ru: 'Уже съели' } }, { film: 1, crab: { art: 'crabNet', en: 'Do not reach in, not even with gloves on. Lower the net back to the bottom and leave the rope loose for 10 minutes. Pull up and look: still there? Lower it again and ask other anglers for help.', ru: 'Не суй руку в сетку, даже в перчатке. Опусти сетку обратно на дно и оставь верёвку свободной на 10 минут. Подними и посмотри: он ещё там? Опусти снова и позови на помощь других рыбаков.' } },
+        { art: 'toadEat', en: 'Never eat it and never give it to a dog or a cat. Frying, cleaning and freezing do not remove the poison. People die of it. Dead one: into the bin, not on the ground.', ru: 'Не ешь и не давай собаке или кошке. Ни жарка, ни чистка, ни заморозка яд не убирают. От него умирают. Мёртвую выброси в мусорный бак, не оставляй на земле.' },
+        { art: 'biteStill', en: 'Somebody ate it? Numb or tingling mouth, weakness, slurred speech, hard to breathe. Do not wait for this to pass: call an ambulance at once.', ru: 'Кто-то съел? Немеет или покалывает рот, слабость, заплетается язык, трудно дышать. Не жди, что пройдёт: сразу звони в скорую.', tel: '000', telFor: { en: 'Ambulance', ru: 'Скорая' } },
+      ],
+    },
+    catfish: {
+      name: { en: 'Fish with whiskers, no scales', ru: 'Усы, а чешуи нет' }, short: { en: 'Catfish', ru: 'Сом' }, only: 'carp', kin: ['catfish', 1, '35 90 290 215'],
+      films: ['catfish', 'catfish'],
+      steps: [
+        { film: 0, jump: { to: 2, en: 'Already pricked', ru: 'Уже укололо' } }, { film: 1 },
+        { art: 'stingDoc', en: 'It pricked you? Heavy bleeding: press the wound, not the spine itself. Will not stop, or chest, belly or neck, hard to breathe, feeling faint? Call an ambulance. Deep wound, spine inside or strong pain? Do not pull the spine out, go to hospital, let somebody else drive.', ru: 'Укололо? Сильная кровь: прижми рану, но не сам шип. Не останавливается, ранило в грудь, живот или шею, трудно дышать, темнеет в глазах? Звони в скорую. Рана глубокая, внутри шип или сильно болит? Шип не вынимай, в больницу, за руль пусть сядет другой.', tel: '000', telFor: { en: 'Ambulance', ru: 'Скорая' } },
+        { art: 'stingHot', en: 'None of that? Rinse. Hold in hot water, about 45\u00a0°C, up to 90 minutes. Test it with the other hand, do not scald yourself. No tight bandage. No hot water here? Call the poisons line, they will tell you what to do.', ru: 'Ничего такого? Промой. Держи в горячей воде, около 45\u00a0°C, до 90 минут. Проверь её другой рукой, не ошпарься. Туго не бинтуй. Горячей воды нет? Позвони на линию помощи при ядах, там скажут, что делать.', tel: '13 11 26', telFor: { en: 'Poisons advice', ru: 'Помощь при ядах' } },
+      ],
+    },
+    cod: {
+      name: { en: 'Green marble pattern, wide head', ru: 'Зелёный мраморный рисунок, широкая голова' }, short: { en: 'Murray cod', ru: 'Муррейская треска' }, only: 'carp', kin: 'fish_cod', films: [],
+      steps: [
+        { art: 'fish_cod', src: ['cod', 'codLaw'], en: 'Murray cod. It may not be kept here, all year. Leave it in the water, take the hook out or cut the line at its mouth, and let it swim off at once.', ru: 'Муррейская треска. Забирать её здесь нельзя круглый год. Не вынимай из воды, сними с крючка или обрежь леску у рта и сразу отпусти.' },
+      ],
+    },
+    bream: {
+      name: { en: 'Tall bronze body, spines on the back', ru: 'Высокое бронзовое тело, шипы на спине' }, short: { en: 'Black bream', ru: 'Чёрный лещ' }, only: 'carp', kin: 'fish_bream', films: [],
+      steps: [
+        { art: 'fish_bream', src: ['breamLaw', 'breamHold'], en: 'Black bream. From 1 August to 31 January it may not be kept here, not even in a bucket: take the hook out with wet hands and let it go at once. In other months from 30 cm you may keep it.', ru: 'Чёрный лещ. С 1 августа по 31 января его нельзя забирать и даже держать в ведре: сними с крючка мокрыми руками и сразу отпусти. В другие месяцы от 30 см можно забрать.' },
+      ],
+    },
+    other: {
+      name: { en: 'Something else, or not sure', ru: 'Другое или не знаю' }, short: { en: 'Something else', ru: 'Кто-то другой' }, kin: 'unknown', films: [],
+      steps: [
+        { art: 'unknown', en: 'Do not touch it, not even a dead one. Do not bring it close. Leave it in the water and cut the line as close to it as you safely can.', ru: 'Не трогай, даже если не шевелится. К себе не подтягивай. Оставь в воде и обрежь леску как можно ближе к нему, но без риска.', jump: { to: 1, en: 'Already stung or bitten', ru: 'Уже ужалило или укусило' }, crab: { art: 'crabNet', en: 'Do not reach in, not even with gloves on. Lower the net back to the bottom and leave the rope loose for 10 minutes. Pull up and look: still there? Lower it again and ask other anglers for help.', ru: 'Не суй руку в сетку, даже в перчатке. Опусти сетку обратно на дно и оставь верёвку свободной на 10 минут. Подними и посмотри: он ещё там? Опусти снова и позови на помощь других рыбаков.' } },
+        { art: 'biteStill', en: 'Stung or bitten and hard to breathe, numb mouth, weak, feeling faint? Call an ambulance at once. Lie down away from the edge.', ru: 'Ужалило или укусило, и трудно дышать, немеет рот, слабость, темнеет в глазах? Сразу звони в скорую. Ляг подальше от края.', tel: '000', telFor: { en: 'Ambulance', ru: 'Скорая' } },
+        { art: 'callPoison', en: 'None of that, it only hurts? Call the poisons line and say who stung you and what it looks like. They will tell you what to do.', ru: 'Ничего такого, просто болит? Позвони на линию помощи при ядах. Скажи, кто ужалил и как выглядит. Они подскажут, что делать.', tel: '13 11 26', telFor: { en: 'Poisons advice', ru: 'Помощь при ядах' } },
+      ],
+    },
+    release: {
+      name: { en: 'How to let a fish go', ru: 'Как отпустить рыбу' }, short: { en: 'Letting go', ru: 'Отпускаем' }, alone: true,
+      films: ['release', 'release'],
+      steps: [{ film: 0, carp: { en: 'Not carp, redfin or goldfish: they must not go back. Do not touch a catfish: venomous spines in its fins. Take the hook out in the water with pliers. Does not work? Cut the line at the mouth.', ru: 'Карпа, редфина и золотую рыбку отпускать нельзя. Сома руками не трогай: в плавниках ядовитые шипы. Вынь крючок в воде плоскогубцами. Не выходит? Обрежь леску у рта.' } }, { film: 1, carp: { en: 'Out of the water, and not a catfish: lay it on a wet towel. Pull the hook out with pliers. Keep fingers out of the gills. Hook deep inside? Do not pull, cut the line at the mouth.', ru: 'Достал, и это не сом? Положи на мокрое полотенце. Вынь крючок плоскогубцами. За жабры не бери. Крючок глубоко? Не тяни, обрежь леску у рта.' } }, { film: 2, carp: { en: 'Do not hold a catfish: lower it in a net. No net? Leave it in the water and cut the line at the mouth. Carry another fish flat on two wet hands, under the head and the belly. Do not throw.', ru: 'Сома в руки не бери: опусти в воду в сачке. Сачка нет? Не вынимай его из воды, обрежь леску у рта. Другую рыбу неси ровно на двух мокрых руках, под головой и под брюхом. Не бросай.' } }, { film: 3 }],
+    },
+    heavy: {
+      name: { en: 'The fish pulls hard', ru: 'Рыба сильно тянет' }, short: { en: 'Strong fish', ru: 'Сильная рыба' }, not: ['squid'],
+      films: ['heavy', 'heavyDeck'],
+      steps: [
+        { film: 0 }, { film: 1 }, { film: 2 },
+        { film: 3, carp: { en: 'Cannot get it out? Carp must not go back, so call somebody to help first. Nobody can help and it is not safe to reach? Do not go in: cut the line. Not carp, redfin or goldfish, or you do not know what it is? Do not touch it, cut the line close to it.', ru: 'Не вытащить? Карпа отпускать нельзя, поэтому сначала позови кого-нибудь на помощь. Помочь некому, а доставать опасно? В воду не лезь, обрежь леску. Это не карп, не редфин и не золотая рыбка или рыба незнакомая? Не трогай, обрежь леску поближе к ней.' } },
+      ],
+    },
+    // `free`: the trouble may be over after this step, so it has a way out.
+    // `films`: [on a bank, on a jetty or causeway], `squid` the same for the jig.
+    snag: {
+      name: { en: 'The hook or sinker is stuck', ru: 'Крючок или грузило зацепилось' }, nameSquid: { en: 'The jig is stuck', ru: 'Кальмарница зацепилась' }, short: { en: 'Snag', ru: 'Зацеп' },
+      free: { en: 'Free, hook and line are fine', ru: 'Отцепилось, крючок и леска целы' }, freeSquid: { en: 'Free, spikes and line are fine', ru: 'Отцепилось, шипы и леска целы' },
+      films: ['snag', 'snagDeck'], squid: ['snagSquid', 'snagDeckSquid'],
+      steps: [
+        { film: 0, free: true }, { film: 1, free: true },
+        { art: 'dragTight', en: 'No luck? You will have to pull hard, and the line may break. Do not pull yet. First turn the front knob of the reel to the right until line stops slipping out.', ru: 'Не помогло? Придётся тянуть сильно, леска может порваться. Пока не тяни. Сначала закрути переднюю ручку катушки вправо, пока леска не перестанет выходить.' },
+        { film: 2 }, { film: 3 }, { film: 4 },
+        { art: 'drag', en: 'Now loosen the front knob, to the left: line should slip out when you pull hard by hand. Forget this, and a big fish will snap it.', ru: 'Теперь ослабь переднюю ручку, влево: леска должна поддаваться, если сильно потянуть рукой. Забудешь, и крупная рыба её порвёт.' },
+      ],
+    },
+    tangle: {
+      name: { en: 'The line is tangled', ru: 'Леска запуталась' }, short: { en: 'Tangle', ru: 'Путаница' },
+      films: ['tangle', 'tangle'], steps: [{ film: 0 }, { film: 1 }, { film: 2 }],
+    },
+    loops: {
+      name: { en: 'Line comes off the reel in loops', ru: 'Леска слезает с катушки петлями' }, short: { en: 'Loops on the reel', ru: 'Петли на катушке' },
+      films: ['loops', 'loops'],
+      steps: [
+        { film: 0 }, { film: 1 },
+        { art: 'spoolOff', en: 'Line is stuck behind the spool? If not, tap Next. Work over a towel. Unscrew the front knob to the left and take it off. Slide the spool off, unwind the line from the axle, put it all back in the same order. Set the knob: line should slip out when you pull hard by hand.', ru: 'Леска застряла за шпулей? Если нет, жми «Дальше». Делай над полотенцем. Открути переднюю ручку влево и сними её. Сними шпулю, размотай леску с оси, собери обратно в том же порядке. Настрой ручку: леска должна поддаваться, если сильно потянуть рукой.' },
+        { film: 2 },
+      ],
+    },
+    deep: {
+      name: { en: 'The fish swallowed the hook', ru: 'Рыба заглотила крючок' }, short: { en: 'Swallowed hook', ru: 'Крючок в глотке' }, not: ['squid'],
+      films: ['deep', 'deep'],
+      steps: [
+        { film: 0, carp: { en: 'Line goes down the throat and you cannot see the hook? Do not pull and do not dig with pliers. Smooth skin and whiskers? A catfish, venomous spines: do not hold it, just cut the line. Hold another fish in a wet towel.', ru: 'Леска уходит в глотку, крючка не видно? Не тяни и не ковыряй плоскогубцами. Кожа гладкая и усы? Это сом, шипы ядовитые: в руки не бери, просто обрежь леску. Другую рыбу держи мокрым полотенцем.' } }, { film: 1 },
+        { film: 2, carp: { art: 'fish_carp', en: 'Two whiskers at each corner of the mouth, big scales? Carp: it must not go back. Kill it at once, one hard hit just above the eyes. The hook is still inside. Smooth skin? A protected catfish: let it go. Another fish: see Keep or let go.', ru: 'По два уса в углах рта, крупная чешуя? Карп: отпускать нельзя. Убей сразу, одним сильным ударом чуть выше глаз. Крючок ещё внутри. Кожа гладкая? Сом под охраной: отпусти. Другая рыба: смотри «Забрать или отпустить».' } },
+        { art: 'biteRod', carp: { art: 'biteRun', en: 'Tie on a new hook. To stop it happening: keep the line tight, a hand on the rod. The tip bends and stays bent: lift at once.', ru: 'Привяжи новый крючок. Чтобы не повторилось: леска натянута, рука на удочке. Кончик согнулся и не выпрямляется: сразу поднимай.' }, en: 'Tie on a new hook. To stop it happening: keep the line tight, the rod in your hands. Lift as soon as the rod is pulled.', ru: 'Привяжи новый крючок. Чтобы не повторилось: леска натянута, удочка в руках. Поднимай, как только удочку потянуло.', float: { en: 'Tie on a new hook. To stop it happening: keep the line tight, the rod in your hands. Lift as soon as the float goes under.', ru: 'Привяжи новый крючок. Чтобы не повторилось: леска натянута, удочка в руках. Поднимай, как только поплавок утонул.' }, surf: { en: 'Tie on a new hook. To stop it happening: do not wait too long. Let the fish take a few metres of line, then lift.', ru: 'Привяжи новый крючок. Чтобы не повторилось: не жди слишком долго. Дай рыбе уйти на несколько метров и поднимай.' } },
+      ],
+    },
+  },
+
+  // Moving pictures: film in motion.js, then first and last step of it. `throw`: which cast to show, `throwAt`: other than that at some scenes.
+  methods: {
+    carp: {
+      fish: ['carp'], items: ['rod', 'hook6', 'ball', 'swivel', 'pliers', 'bread', 'corn', 'pancake', 'ice', 'home'], knot: true,
+      slots: { dawn: 1, day: 0.85, dusk: 1 },
+      // Reasons that hold for one place only belong in `plans`.
+      why: { en: 'It eats plain bread, no special bait needed.', ru: 'Он берёт на обычный хлеб, особая наживка не нужна.' },
+      rig: [
+        { art: 'rigRunning', en: 'Cut 80 cm off the end of the line and put it aside. Slide the ball sinker onto the line from the rod, tie a swivel. Tie the cut piece to the other end of the swivel, then the hook: about 50 cm stays between them. Three knots, all the same: the next steps show how.', ru: 'Отрежь от конца лески 80 см и отложи. На леску от удочки надень грузило-шарик и привяжи вертлюжок. К другому его концу привяжи отрезанный кусок, а к нему крючок: между ними останется около 50 см. Три одинаковых узла, как их вязать, покажут следующие шаги.' },
+        { art: 'baitBread', en: 'Wet a bit of bread, squeeze the water out, press a hard ball the size of a pea over the hook point. Or thread 2-3 corn grains. Or use a small piece of pancake.', ru: 'Намочи кусочек хлеба, отожми и слепи на острие плотный шарик с горошину. Или надень 2-3 зерна кукурузы. Или возьми маленький кусочек блина.' },
+      ],
+      cast: { en: 'Do not cast far. Start 5-10 metres out, along the edge of the bank plants. Throw a small handful of bread or corn to the same place.', ru: 'Далеко не кидай. Начни с 5-10 метров, вдоль края прибрежных зарослей. Туда же брось горсть хлеба или кукурузы.' },
+      // Where it is not allowed to throw food into the water.
+      castNoFeed: { en: 'Do not cast far: 5-10 metres out, along the edge of the bank plants. Throwing food into the water is not allowed here.', ru: 'Далеко не кидай: 5-10 метров, вдоль края прибрежных зарослей. Бросать прикормку в воду здесь нельзя.' },
+      castAt: { jetty: { en: 'Do not cast far: 5-10 metres from the jetty. Throw a small handful of bread or corn to the same place.', ru: 'Далеко не кидай: 5-10 метров от причала. Туда же брось горсть хлеба или кукурузы.' } },
+      throw: 'lob', work: { art: 'rigRunning', film: ['carp', 0, 1] },
+      bite: [
+        { art: 'biteRod', film: ['carp', 2, 2], en: 'The rod tip nods and stops. Wait. The carp is only trying the bait. Keep a hand on the rod: a carp can pull it into the water.', ru: 'Кончик удочки кивает и замирает. Жди: карп только пробует. Держи руку на удочке: карп может утащить её в воду.' },
+        { art: 'biteRun', film: ['carp', 3, 4], en: 'The tip bends and stays bent, or line runs out. Now lift the rod gently and wind.', ru: 'Кончик согнулся и не выпрямляется или леска пошла. Теперь мягко подними удочку и крути катушку.' },
+      ],
+      after: { en: 'Nothing in 40 minutes? Move 20 metres.', ru: 'За 40 минут ничего? Перейди метров на 20.' },
+      keep: { en: 'First look at the mouth and the skin. Two whiskers at each corner and big scales: carp. Kill it at once with one hard hit on the head just above the eyes. Never put it back and never carry it alive. To eat it, put the dead fish on ice. If not, take it away and bin it. Whiskers but smooth skin without scales: a protected catfish. Do not touch it, the fin spines are venomous. Leave it in the water and cut the line at its mouth. No whiskers: not a carp. Striped with red fins is redfin: do not put it back either.', ru: 'Сначала посмотри на рот и кожу. По два уса в каждом углу и крупная чешуя: карп. Убей сразу, одним сильным ударом по голове чуть выше глаз. Обратно не отпускай и живым не перевози. Хочешь съесть: клади мёртвую рыбу на лёд. Не хочешь: увези и выброси в мусорный бак. Усы есть, а кожа гладкая, без чешуи: это сом (catfish), он под охраной. Руками не трогай, в плавниках ядовитые шипы. Не вынимай его из воды, обрежь леску у рта. Усов нет: это не карп. Полосатая с красными плавниками: редфин, его тоже нельзя отпускать.' },
+    },
+    float: {
+      fish: ['tommy', 'garfish'], items: ['rod', 'hook12', 'float', 'pliers', 'bread', 'prawn', 'ice', 'home'], knot: true,
+      slots: { dawn: 1, day: 0.8, dusk: 1.15 },
+      why: { en: 'Small fish that feed in groups near the surface, best around dusk, dawn is good too. You must keep feeding them bread.', ru: 'Мелкая рыба, ходит стаями у поверхности, лучше всего на закате, на рассвете тоже хорошо. Её нужно всё время подкармливать хлебом.' },
+      rig: [
+        { art: 'rigFloat', en: 'Put the float stop and float on the line. Tie on the small hook. Pinch split shot under the float until it stands upright. Start with the hook 50 cm under the float. To change depth, slide the stop along the line.', ru: 'Надень на леску стопор и поплавок. Привяжи маленький крючок. Зажми под поплавком дробинки, чтобы он стоял прямо. Начни с 50 см от поплавка до крючка. Чтобы изменить глубину, сдвинь стопор по леске.' },
+        { art: 'baitPea', en: 'Let the prawns thaw. Bait is tiny: for tommy ruff a pea of peeled prawn, pushed onto the hook, point showing. For garfish wet bread, squeezed into a small hard ball over the point.', ru: 'Дай креветкам оттаять. Наживка крошечная: для томми-рафа кусочек чищеной креветки с горошину, надень на крючок, острие наружу. Для гарфиша мокрый отжатый хлеб: слепи на острие плотный шарик.',
+          // Shown where this fish is closed.
+          without: { fish: 'garfish', en: 'Let the prawns thaw. Bait is tiny: a pea of peeled prawn, pushed onto the hook, point showing.', ru: 'Дай креветкам оттаять. Наживка крошечная: кусочек чищеной креветки с горошину, надень на крючок, острие наружу.' } },
+      ],
+      cast: { en: 'Soak bread in water and throw in a pinch every couple of minutes. Lob the float 5-10 metres out, right into the crumbs.', ru: 'Размочи хлеб и бросай щепотку каждые пару минут. Поплавок мягко закинь на 5-10 метров, прямо в крошки.' },
+      throw: 'lob', work: { art: 'rigFloat', film: ['float', 0, 0] },
+      bite: [
+        { art: 'biteFloat', film: ['float', 1, 4], en: 'Float trembles: wait. Float goes under or slides away: lift the rod smoothly and keep winding.', ru: 'Поплавок дрожит: жди. Утонул или поехал в сторону: плавно подними удочку и крути без остановки.' },
+      ],
+      after: { en: 'No bites in 15 minutes? Change the depth by 30 cm.', ru: 'Нет поклёвок 15 минут? Измени глубину на 30 см.' },
+      keep: { en: 'Keeping it? One hard hit above the eyes, then straight onto ice: warm fish can make you sick, even cooked.', ru: 'Забираешь? Один сильный удар чуть выше глаз и сразу на лёд: рыбой, полежавшей в тепле, можно отравиться, даже жареной.' },
+    },
+    bottom: {
+      fish: ['mullet', 'trout'], items: ['rod', 'ready', 'star', 'pliers', 'prawn', 'ice', 'home'], knot: true,
+      slots: { dawn: 1, day: 0.9, dusk: 1 },
+      why: { en: 'Comes close to shore all year and takes small bits of prawn. Quick to steal bait, so check it often.', ru: 'Весь год подходит близко к берегу и берёт на кусочки креветки. Ловко ворует наживку, проверяй чаще.' },
+      rig: [
+        { art: 'rigReady', en: 'Ready rig from the shop: tie your line to the top, clip or tie the star sinker to the bottom. Nothing else to build.', ru: 'Готовая оснастка из магазина: сверху привяжи свою леску, снизу грузило-звёздочку. Больше ничего собирать не нужно.' },
+        { art: 'baitPrawn', en: 'Let the prawns thaw. Peel one and cut pieces the size of a fingernail. Put one on each hook, point showing.', ru: 'Дай креветкам оттаять. Почисти одну и нарежь кусочки с ноготь. По одному на каждый крючок, острие наружу.' },
+      ],
+      cast: { en: 'Short cast, just past the breaking waves. Then wind until the line is tight.', ru: 'Кидай недалеко, сразу за линию волн. Потом подмотай, чтобы леска натянулась.' },
+      // Where there are no waves to cast over.
+      castAt: { jetty: { en: 'Lob it underarm 5-10 metres. Then wind until the line is tight.', ru: 'Мягко закинь снизу на 5-10 метров. Потом подмотай, чтобы леска натянулась.' }, river: { en: 'Lob it underarm 5-10 metres. Then wind until the line is tight.', ru: 'Мягко закинь снизу на 5-10 метров. Потом подмотай, чтобы леска натянулась.' }, rock: { en: 'Short cast, 10-15 metres, where you see sand between the weed. Then wind until the line is tight.', ru: 'Кидай недалеко, на 10-15 метров, туда, где между водорослями видно песок. Потом подмотай, чтобы леска натянулась.' } },
+      throw: 'cast', throwAt: { jetty: 'lob', river: 'lob' }, work: { art: 'rigReady', film: ['bottom', 0, 1] },
+      bite: [
+        { art: 'biteHold', film: ['bottom', 2, 3], en: 'Hold the rod in your hands. Quick sharp taps: make a small quick lift and wind.', ru: 'Держи удочку в руках. Быстрые резкие удары: коротко подними кончик и крути.' },
+      ],
+      after: { en: 'No bites in 10 minutes? Check the bait, then move 20 metres along.', ru: 'Нет поклёвок 10 минут? Проверь наживку, потом перейди метров на 20.' },
+      keep: { en: 'Keeping it? One hard hit above the eyes, then straight onto ice: warm fish can make you sick, even cooked.', ru: 'Забираешь? Один сильный удар чуть выше глаз и сразу на лёд: рыбой, полежавшей в тепле, можно отравиться, даже жареной.' },
+    },
+    // River: one hook with a worm behind a sliding sinker.
+    river: {
+      name: { en: 'With a worm', ru: 'На червя' }, fish: ['perch', 'redfin'], recipe: 'bottom', keepFirst: true, items: ['rod', 'hook6', 'ball', 'swivel', 'pliers', 'worm', 'ice', 'home'], knot: true,
+      slots: { dawn: 1.1, day: 0.8, dusk: 1.1 },
+      why: { en: 'They come here less often than carp: this is patient fishing. A worm is what most fish in the river take, so expect surprises.', ru: 'Они попадаются реже карпа, понадобится терпение. На червя в реке берёт почти любая рыба, так что бывают сюрпризы.' },
+      rig: [{ art: 'rigRunning', en: 'Cut 80 cm off the end of the line and put it aside. Slide the sinker onto the line from the rod, tie a swivel. Tie the cut piece to the other end of the swivel, then the hook: about 50 cm stays between them. Three knots, all the same: the next steps show how.', ru: 'Отрежь от конца лески 80 см и отложи. На леску от удочки надень грузило и привяжи вертлюжок. К другому его концу привяжи отрезанный кусок, а к нему крючок: между ними останется около 50 см. Три одинаковых узла, как их вязать, покажут следующие шаги.' },
+        { art: 'baitWorm', en: 'Thread the worm onto the hook in two or three places. Let the ends hang and wriggle, the point stays free.', ru: 'Проткни червя крючком в двух-трёх местах. Концы пусть висят и шевелятся, остриё снаружи.' }],
+      cast: { en: 'Lob it underarm 5-10 metres, next to reeds, posts or a drop in the bottom. Then wind until the line is tight.', ru: 'Мягко закинь снизу на 5-10 метров, к камышу, сваям или туда, где глубже. Потом подмотай, чтобы леска натянулась.' },
+      throw: 'lob', work: { art: 'rigRunning', film: ['river', 0, 1] },
+      bite: [{ art: 'biteRod', film: ['river', 2, 2], en: 'The rod tip nods and stops. Wait: the fish is only trying the bait. Keep a hand on the rod.', ru: 'Кончик удочки кивает и замирает. Жди: рыба только пробует. Держи руку на удочке.' },
+        { art: 'biteRun', film: ['river', 3, 4], en: 'The tip bends and stays bent, or line runs out. Now lift the rod gently and wind.', ru: 'Кончик согнулся и не выпрямляется или леска пошла. Теперь мягко подними удочку и крути катушку.' }],
+      after: { en: 'Nothing in 30 minutes? Put on a fresh worm and move 20 metres.', ru: 'За 30 минут ничего? Надень свежего червя и перейди метров на 20.' },
+      keep: { en: 'Redfin or carp: do not put it back. Kill it at once with one hard hit above the eyes. Golden perch from 33 cm you may keep, a smaller one goes back. Whiskers and smooth skin: a protected catfish. Do not touch it, the fin spines are venomous. Leave it in the water and cut the line at its mouth. You do not know the fish? Let it go, unless it is striped with red fins or has carp whiskers.', ru: 'Редфин или карп: обратно не отпускай. Убей сразу, одним сильным ударом чуть выше глаз. Золотого окуня от 33 см можно забрать, меньше отпусти. Усы и гладкая кожа: сом под охраной. Руками не трогай, в плавниках ядовитые шипы. Не вынимай его из воды, обрежь леску у рта. Рыба незнакомая? Отпусти, если она не полосатая с красными плавниками и без усов карпа.' },
+    },
+    lure: {
+      name: { en: 'With a lure', ru: 'На приманку' }, fish: ['redfin', 'perch'], recipe: 'bottom', keepFirst: true, items: ['rod', 'plastic', 'pliers', 'ice', 'home'], knot: true,
+      slots: { dawn: 1.1, day: 0.8, dusk: 1.1 },
+      why: { en: 'No bait needed. You walk along the water and try new places instead of sitting.', ru: 'Наживка не нужна. Не сидишь на месте, а идёшь вдоль воды и пробуешь новые места.' },
+      rig: [{ art: 'rigLure', en: 'Tie the lure straight to the line, by the ring on its head. No sinker. If the soft body is separate, push it onto the hook so that it lies straight.', ru: 'Привяжи приманку прямо к леске, за кольцо на головке. Грузило не нужно. Если мягкое тело отдельно, надень его на крючок ровно, без изгиба.' }],
+      cast: { en: 'Cast 10-15 metres along reeds, posts or a jetty. No bite in 3-4 casts: walk 10 metres on.', ru: 'Закинь на 10-15 метров вдоль камыша, свай или причала. За 3-4 заброса никто не взял: перейди метров на 10.' },
+      throw: 'cast', work: { art: 'rigLure', film: ['lure', 0, 3] },
+      bite: [{ art: 'biteHold', film: ['lure', 4, 4], en: 'A knock, or it suddenly feels heavy: lift the rod and wind without a stop.', ru: 'Удар или вдруг стало тяжело: подними удочку и крути без остановки.' }],
+      after: { en: 'Brings up weed every time? Let it sink for less time.', ru: 'Каждый раз тащишь траву? Давай приманке тонуть меньше.' },
+      keep: { en: 'Redfin or carp: do not put it back. Kill it at once with one hard hit above the eyes. Golden perch from 33 cm you may keep, a smaller one goes back. Whiskers and smooth skin: a protected catfish. Do not touch it, the fin spines are venomous. Leave it in the water and cut the line at its mouth. You do not know the fish? Let it go, unless it is striped with red fins or has carp whiskers.', ru: 'Редфин или карп: обратно не отпускай. Убей сразу, одним сильным ударом чуть выше глаз. Золотого окуня от 33 см можно забрать, меньше отпусти. Усы и гладкая кожа: сом под охраной. Руками не трогай, в плавниках ядовитые шипы. Не вынимай его из воды, обрежь леску у рта. Рыба незнакомая? Отпусти, если она не полосатая с красными плавниками и без усов карпа.' },
+    },
+    bream: {
+      fish: ['bream'], recipe: 'bottom', items: ['rod', 'hook2', 'ball', 'swivel', 'pliers', 'prawn', 'ice', 'home'], knot: true,
+      slots: { dawn: 1.1, day: 0.7, dusk: 1.2 },
+      why: { en: 'A careful fish: be quiet, stand back from the edge and keep the line a little loose.', ru: 'Осторожная рыба: не шуми, не подходи к самому краю и держи леску чуть свободной.' },
+      rig: [{ art: 'rigRunning', en: 'Cut 80 cm off the end of the line and put it aside. Slide the sinker onto the line from the rod, tie a swivel. Tie the cut piece to the other end of the swivel, then the hook: about 50 cm stays between them. Three knots, all the same: the next steps show how.', ru: 'Отрежь от конца лески 80 см и отложи. На леску от удочки надень грузило и привяжи вертлюжок. К другому его концу привяжи отрезанный кусок, а к нему крючок: между ними останется около 50 см. Три одинаковых узла, как их вязать, покажут следующие шаги.' },
+        { art: 'baitPrawn', en: 'Let the prawns thaw. Peel one and cut pieces the size of a fingernail. Put one on the hook, point showing.', ru: 'Дай креветкам оттаять. Почисти одну и нарежь кусочки с ноготь. Один надень на крючок, остриё наружу.' }],
+      cast: { en: 'Lob it underarm close to the bank, posts or fallen trees: bream feeds there.', ru: 'Мягко закинь снизу поближе к берегу, сваям или упавшим деревьям: лещ кормится там.' },
+      throw: 'lob', work: { art: 'rigRunning', film: ['bream', 0, 1] },
+      bite: [{ art: 'biteRod', film: ['bream', 2, 2], en: 'Light touches. Do not pull: give it a little loose line.', ru: 'Лёгкие касания. Не дёргай: дай немного свободной лески.' },
+        { art: 'biteRun', film: ['bream', 3, 4], en: 'Line runs out, or the tip stays bent. Now lift the rod and wind.', ru: 'Леска пошла или кончик не выпрямляется. Теперь подними удочку и крути.' }],
+      after: { en: 'Nothing in 30 minutes? Fresh prawn, another post or tree.', ru: 'За 30 минут ничего? Свежая креветка и другая свая или дерево.' },
+      keep: { en: 'Keeping it? One hard hit above the eyes, then straight onto ice: warm fish can make you sick, even cooked.', ru: 'Забираешь? Один сильный удар чуть выше глаз и сразу на лёд: рыбой, полежавшей в тепле, можно отравиться, даже жареной.' },
+    },
+    // Drop net from a jetty, no rod: `net` turns off everything about rods, `names` renames the sections. Facts: docs/fishing/guides/crab.md.
+    crab: {
+      net: true, few: true, fish: ['blue_crab', 'sand_crab'], items: ['crabnet', 'crabrope', 'crabbait', 'crabgauge', 'crabice', 'crabhome'],
+      slots: { dawn: 1, day: 1, dusk: 1 }, helps: ['pinch', 'netStuck', 'loose', 'octopus', 'ray', 'spiny', 'toad', 'other'],
+      names: {
+        tie: { en: 'Get the net ready', ru: 'Подготовить сетку' }, cast: { en: 'Lower the net', ru: 'Опустить сетку' }, work: { en: 'Wait', ru: 'Ждать' }, bite: { en: 'Pull it up', ru: 'Вытащить краба' },
+        toTie: { en: 'Next: the net', ru: 'Дальше: сетка' }, toCast: { en: 'Next: lower it', ru: 'Дальше: опустить' }, toWork: { en: 'Next: wait', ru: 'Дальше: ждать' }, toBite: { en: 'Next: pull up', ru: 'Дальше: вытащить' },
+      },
+      thumbs: { tie: 'crabRope', cast: 'crabNet', work: 'crabWait', bite: 'crabTip', place: 'crabNet' },
+      why: { en: 'No rod needed: the crab walks into the net after the bait. We found few reports of crabs here, and none with a date from 2026. More are reported further north, at the jetties of Henley and Grange. Do not take the net to the Onkaparinga River: crab nets are banned there.', ru: 'Удочка не нужна: краб сам приходит в сетку за наживкой. Сообщений о крабах здесь мало, с датой 2026 года нет ни одного. Чаще о них пишут севернее, на причалах Henley и Grange. На реку Онкапаринга с сеткой не езди: там сетки на краба запрещены.' },
+      rig: [
+        { art: 'crabRope', en: 'Lift the net by its cords: it opens like a basket. Tie the rope where the cords meet: twice around, then three knots one after another. Pull as hard as you can.', ru: 'Подними сетку за шнуры: она раскроется, как корзина. Верёвку привяжи там, где шнуры сходятся: оберни два раза и затяни три узла подряд. Дёрни изо всех сил.' },
+        { art: 'crabBait', en: 'Fix one or two fish heads in the middle of the floor with the clips. No clips? Tie them on with string.', ru: 'Закрепи одну-две рыбьи головы зажимами в середине дна. Зажимов нет? Привяжи бечёвкой.' },
+      ],
+      lower: { film: ['crab', 0, 1] }, whySrc: ['closures'], buySrc: ['nets', 'baitRules'], castSrc: ['zoning', 'nets', 'netTag'],
+      stand: { en: 'On the jetty, past the waves but before the middle. Lower the net right beside the jetty: there is protected water on both sides.', ru: 'На причале, за линией волн, но не дальше середины. Опускай сетку у самого причала: по обе стороны начинается заповедная вода.' }, throw: 'crab',
+      choose: { en: 'Only in the first half of the jetty, nearer the beach: nets are banned at the far end. Foam, a strange colour or dead animals in the water? Go home. Choose a place at the rail away from other people\'s lines, with pale sand below, not weed, and nobody swimming or diving.', ru: 'Только в первой половине причала, ближе к пляжу: в дальнем конце сети запрещены. Пена, странный цвет воды или мёртвые животные? Уезжай. Выбери место у перил подальше от чужих лесок, где внизу светлый песок, а не трава, и никто не плавает и не ныряет.' },
+      cast: { en: 'Lower it straight down, do not throw it, do not lean over the rail. Two nets: a few metres apart. Stay with them: a net you walk away from must carry a tag with your name and address.', ru: 'Опускай сетку прямо вниз, не бросай и не перегибайся через перила. Сеток две? Поставь их в нескольких метрах друг от друга. Не уходи от них: на сетке без присмотра должна быть метка с твоим именем и адресом.' },
+      work: { art: 'crabBait', film: ['crab', 2, 2] },
+      bite: [
+        { art: 'crabTip', film: ['crab', 3, 3], en: 'Pull the rope gently until it is tight. Then pull up fast and do not stop: the walls rise and the crab cannot get out.', ru: 'Мягко подтяни верёвку, пока не натянется. Потом тяни быстро и не останавливайся: стенки поднимутся, и краб не выберется.' },
+        { art: 'crabTip', en: 'Gloves on. Lift the net over the rail and put it on the deck away from your feet. Look into it before you touch anything. An octopus, even a small one? Hands off, its bite can kill: lower the net back to the bottom. Only crabs? Turn the net over above an empty bucket, they drop out. Stuck? Use the tongs, do not pull the claws.', ru: 'Надень перчатки. Перенеси сетку через перила и поставь на настил, подальше от ног. Сначала посмотри, ничего не трогая. Там осьминог, пусть даже маленький? Руки прочь, его укус может убить: опусти сетку обратно на дно. Только крабы? Переверни сетку над пустым ведром, они выпадут. Краб застрял? Помоги щипцами, за клешни не тяни.' },
+        { art: 'crabHold', en: 'Take the crab with the tongs from behind, across the shell. The claws are in front: keep your fingers away from them, and children too.', ru: 'Бери краба щипцами сзади, поперёк панциря. Клешни спереди: держи от них подальше и пальцы, и детей.' },
+        { art: 'crabEggs', src: ['crab', 'sandcrab'], en: 'Turn it belly up. A thick spongy lump under the belly is eggs: such a crab is protected. Lower it back in the net at once, do not throw it. No lump? Then a narrow or a wide flap are both fine.', ru: 'Переверни брюхом вверх. Пышный комок под брюхом, похожий на губку, это икра: такой краб под охраной. Сразу опусти его в воду в сетке, не бросай. Комка нет? Тогда годится и узкая пластинка на брюхе, и широкая.' },
+        { art: 'crabSize', src: ['crab', 'sandcrab'], en: 'Measure at once. Blue crab: from 11 cm between the bases of the two long spines, not between their tips. Sand crab: from 10 cm at the widest part. Smaller: lower it back in the net. Big enough? Take it only if you are ready to kill it with a knife at home today. Then straight into the cool bag.', ru: 'Сразу измерь. Синий краб: от 11 см между основаниями двух длинных шипов, а не между кончиками. Песчаный: от 10 см в самом широком месте. Меньше: опусти обратно в сетке. Подходит? Забирай, только если готов сегодня же дома убить его ножом. Тогда сразу в сумку-холодильник.' },
+      ],
+      after: { en: 'Check the bait and lower the net again. Nothing after three or four times? Move along the jetty, but stay in its first half.', ru: 'Проверь наживку и опусти сетку снова. Три-четыре раза пусто? Перейди по причалу дальше, но не за его середину.' },
+      measure: { art: 'crabSize', en: 'A crab is measured across the shell. Not sure about the size or the kind? Let it go.', ru: 'Краба меряют поперёк панциря. Не уверен в размере или в том, кто это? Отпусти.' },
+      keep: { en: 'Keeping it? At home you must chill it and kill it with a knife the same day. Not ready for that? Let it go now. Ready: straight into the cool bag under a wet towel. Leave the ice in its closed bag and pour off melt water. Not into fresh water: that is a slow death. A crab that died before you put it on ice: throw it away, do not eat it.', ru: 'Забираешь? Дома в тот же день придётся его охладить и убить ножом. Не готов? Отпусти сейчас. Готов: сразу в сумку-холодильник, под мокрое полотенце. Лёд оставь в закрытом пакете, талую воду сливай. В пресную воду краба не клади: это долгая смерть. Краба, который умер раньше, чем ты положил его на лёд, выброси: есть его нельзя.' },
+    },
+    // Mostly yellowfin whiting. King George whiting is rare from the shore: only in `look`. Facts: docs/fishing/guides/whiting.md.
+    whiting: {
+      names: { work: { en: 'Leave the bait on the bottom', ru: 'Ждать с наживкой' }, toWork: { en: 'Next: wait with the bait', ru: 'Дальше: ждать' } },
+      fish: ['yellowfin_whiting'], recipe: 'bottom', items: ['rod', 'hook6', 'ball2', 'swivel', 'pliers', 'seaworm', 'ice', 'home'], knot: true,
+      slots: { dawn: 0.9, day: 1, dusk: 0.9 },
+      why: { en: 'It comes over warm shallow sand by day, often right at your feet. Small mouth: small hook, small bait. Early morning is worth a try too.', ru: 'Днём выходит на тёплую мель, часто прямо к ногам. Рот маленький, поэтому крючок и наживка тоже маленькие. Рано утром тоже можно попробовать.' },
+      rig: [
+        { art: 'rigRunning', en: 'Cut 80 cm off the end of the line and put it aside. Slide the sinker onto the line from the rod, tie a swivel. Tie the cut piece to the other end of the swivel, then the hook: about 50 cm stays between them. Three knots, all the same: the next steps show how.', ru: 'Отрежь от конца лески 80 см и отложи. На леску от удочки надень грузило и привяжи вертлюжок. К другому его концу привяжи отрезанный кусок, а к нему крючок: между ними останется около 50 см. Три одинаковых узла, как их вязать, покажут следующие шаги.' },
+        { art: 'baitWorm', en: 'Cut a piece of worm about 5 cm long. Thread it onto the hook, let 2-3 cm hang down, the point stays free. With prawn: peel it, take a piece the size of a fingernail.', ru: 'Отрежь кусок червя сантиметров 5. Надень на крючок, 2-3 см пусть свисают, остриё снаружи. Если креветка: почисти и возьми кусочек с ноготь.' },
+      ],
+      // `walk`: `cast` and `after` are steps of their own in the one-by-one view.
+      walk: true,
+      cast: { en: 'Foam, a strange colour or dead fish in the water? Go home. Stand on dry sand, do not go into the water: rays lie in the sand. Cast short first, 10-15 metres: the fish may be right in front of you. Wait a minute, wind in one metre slowly, stop again. No bites? Cast further.', ru: 'Пена, странный цвет воды или мёртвая рыба? Уезжай. Стой на сухом песке, в воду не заходи: в песке лежат скаты. Сначала кинь недалеко, на 10-15 метров: рыба может быть прямо перед тобой. Подожди минуту, медленно подмотай на метр, снова остановись. Не клюёт? Кидай дальше.' },
+      castAt: { river: { en: 'Lob it underarm 5-10 metres onto the sand. Wait a minute, wind in one metre slowly, stop again. Stay on the bank: the bottom can drop suddenly.', ru: 'Мягко закинь движением снизу вверх на 5-10 метров, на песок. Подожди минуту, медленно подмотай на метр, снова остановись. Стой на берегу: дно может резко уйти вниз.' } },
+      throw: 'cast', throwAt: { river: 'lob' },
+      work: { art: 'rigRunning', film: ['whiting', 0, 1] },
+      bite: [
+        { art: 'biteRod', film: ['whiting', 2, 2], en: 'Small taps: it is trying the bait. Do not jerk, wait a second.', ru: 'Лёгкие толчки: рыба пробует. Не дёргай, подожди секунду.' },
+        { art: 'biteRun', film: ['whiting', 3, 4], en: 'The tip bends and stays bent. Lift the rod smoothly and keep winding.', ru: 'Кончик согнулся и не выпрямляется. Плавно подними удочку и крути, не останавливаясь.' },
+      ],
+      land: { en: 'Slide it onto wet sand, do not touch it yet. No scales and a mouth like a beak? A toadfish, deadly poison: hands off, cut the line. A fish you do not know: hands off too, spines can be venomous. It is a whiting: hold it in a wet towel, take the hook out with pliers.', ru: 'Подмотай и вытащи её на мокрый песок, руками пока не трогай. Чешуи нет, рот как клюв? Это рыба-жаба (toadfish), она смертельно ядовита: не трогай, обрежь леску. Незнакомую рыбу тоже не трогай: бывают ядовитые шипы. Это уайтинг? Держи мокрым полотенцем, крючок вынь плоскогубцами.' },
+      after: { en: 'Caught one? Cast to the same spot: they swim in groups. Nothing in 10 minutes? Check the bait, then move 20 metres along.', ru: 'Поймал? Кидай туда же: они ходят стайками. Нет поклёвок 10 минут? Проверь наживку, потом перейди метров на 20.' },
+      keep: { en: 'Keeping it? One hard hit above the eyes, then straight onto ice: warm fish can make you sick, even cooked. Take the insides out before you cook or freeze it.', ru: 'Забираешь? Один сильный удар чуть выше глаз и сразу на лёд: рыбой, полежавшей в тепле, можно отравиться, даже жареной. Потроха вынь до того, как готовить или морозить.' },
+    },
+    strip: {
+      fish: ['flathead'], recipe: 'bottom', items: ['rod', 'hook10', 'ball', 'swivel', 'pliers', 'strip', 'ice', 'home'], knot: true,
+      slots: { dawn: 1, day: 1, dusk: 1 },
+      why: { en: 'It lies on the sand and waits for food, so move the bait a little and look for it yourself.', ru: 'Он лежит на песке и ждёт добычу, поэтому понемногу двигай наживку и ищи его сам.' },
+      rig: [{ art: 'rigRunning', en: 'Cut 80 cm off the end of the line and put it aside. Slide the sinker onto the line from the rod, tie a swivel. Tie the cut piece to the other end of the swivel, then the hook: about 50 cm stays between them. Three knots, all the same: the next steps show how.', ru: 'Отрежь от конца лески 80 см и отложи. На леску от удочки надень грузило и привяжи вертлюжок. К другому его концу привяжи отрезанный кусок, а к нему крючок: между ними останется около 50 см. Три одинаковых узла, как их вязать, покажут следующие шаги.' },
+        { art: 'baitStrip', en: 'Cut a strip of squid as long as a finger. Push the hook through one end twice, so that the rest waves in the water.', ru: 'Отрежь полоску кальмара длиной с палец. Проткни один конец крючком два раза, чтобы остальное колыхалось в воде.' }],
+      cast: { en: 'Cast to the edge between sand and weed. Every couple of minutes wind in one metre and wait again.', ru: 'Закинь на границу песка и водорослей. Каждые пару минут подматывай на метр и снова жди.' },
+      throw: 'cast', work: { art: 'rigRunning', film: ['strip', 0, 1] },
+      bite: [{ art: 'biteRun', film: ['strip', 2, 3], en: 'A thump, then weight. Lift the rod firmly at once: its mouth is hard. Then wind.', ru: 'Толчок, потом тяжесть. Сразу твёрдо подними удочку: рот у него жёсткий. Потом крути.' }],
+      after: { en: 'Nothing in 20 minutes? Move 20 metres along the beach.', ru: 'За 20 минут ничего? Перейди по пляжу метров на 20.' },
+      keep: { en: 'Keeping it? One hard hit above the eyes, then straight onto ice: warm fish can make you sick, even cooked.', ru: 'Забираешь? Один сильный удар чуть выше глаз и сразу на лёд: рыбой, полежавшей в тепле, можно отравиться, даже жареной.' },
+    },
+    surf: {
+      fish: ['mulloway'], recipe: 'big', hard: true, items: ['surfrod', 'hook60', 'heavy', 'swivel2', 'pliers', 'pilchard', 'ice', 'home'], knot: true,
+      slots: { dawn: 0.9, day: 0.5, dusk: 1.3 },
+      why: { en: 'A big, strong fish that feeds as it gets dark. People wait for it many evenings. Do not stay on the surf after dark.', ru: 'Большая сильная рыба, кормится, когда темнеет. Её ждут не один вечер. На прибое в темноте не оставайся.' },
+      rig: [{ art: 'rigRunning', en: 'Cut 80 cm off the end of the line and put it aside. Everything here is strong: big hook, heavy sinker. Slide the sinker onto the line from the rod, tie a swivel. Tie the cut piece to the other end of the swivel, then the hook: about 50 cm stays between them. Three knots, all the same: the next steps show how.', ru: 'Отрежь от конца лески 80 см и отложи. Здесь всё крепкое: большой крючок, тяжёлое грузило. На леску от удочки надень грузило и привяжи вертлюжок. К другому его концу привяжи отрезанный кусок, а к нему крючок: между ними останется около 50 см. Три одинаковых узла, как их вязать, покажут следующие шаги.' },
+        { art: 'baitPilchard', en: 'Let the pilchard thaw a little. Push the hook through the tail part, then once more through the side, point showing. Wind some line around the tail.', ru: 'Дай сардине чуть оттаять. Проткни крючком хвостовую часть, потом ещё раз бок, остриё наружу. Обмотай хвост леской.' }],
+      cast: { en: 'Cast into the darker, smoother strip of water between the waves, not as far as you can.', ru: 'Закинь в полосу воды темнее и спокойнее, между волнами, а не как можно дальше.' },
+      castAt: { jetty: { en: 'Cast to where the water gets deep, near the edge of the current or the end of the jetty. Do not cast near boats.', ru: 'Закинь туда, где становится глубоко: к краю течения или у конца причала. Рядом с лодками не закидывай.' }, river: { en: 'Cast to where the water gets deep, near the edge of the current or the end of the jetty. Do not cast near boats.', ru: 'Закинь туда, где становится глубоко: к краю течения или у конца причала. Рядом с лодками не закидывай.' }, rock: { en: 'Cast to where the water gets deep, near the edge of the current or the end of the jetty. Do not cast near boats.', ru: 'Закинь туда, где становится глубоко: к краю течения или у конца причала. Рядом с лодками не закидывай.' } },
+      throw: 'cast', work: { art: 'rigRunning', film: ['surf', 0, 1] },
+      bite: [{ art: 'biteRun', film: ['surf', 2, 3], en: 'The rod bends and line runs out. Let it take a few metres, then lift and wind. It pulls: let it, wind when it rests. Then walk back up the dry sand and let a wave push it in. Never go into the water for it.', ru: 'Удочка гнётся, леска пошла. Дай уйти на несколько метров, потом подними и крути. Тянет: уступи, крути, когда устанет. Потом отходи по сухому песку назад, пусть волна вынесет её на берег. В воду за ней не заходи.', at: { jetty: { en: 'The rod bends and line runs out. Let it take a few metres, then lift and wind. It pulls: let it, wind when it rests. Lead it to the lowest place that is dry and safe. Never climb down to the water for it: cut the line instead.', ru: 'Удочка гнётся, леска пошла. Дай уйти на несколько метров, потом подними и крути. Тянет: уступи, крути, когда устанет. Подведи к самому низкому месту, где сухо и безопасно. К воде за ней не спускайся: лучше обрежь леску.' }, river: { en: 'The rod bends and line runs out. Let it take a few metres, then lift and wind. It pulls: let it, wind when it rests. Lead it to the lowest place that is dry and safe. Never climb down to the water for it: cut the line instead.', ru: 'Удочка гнётся, леска пошла. Дай уйти на несколько метров, потом подними и крути. Тянет: уступи, крути, когда устанет. Подведи к самому низкому месту, где сухо и безопасно. К воде за ней не спускайся: лучше обрежь леску.' }, rock: { en: 'The rod bends and line runs out. Let it take a few metres, then lift and wind. It pulls: let it, wind when it rests. Lead it to the lowest place that is dry and safe. Never climb down to the water for it: cut the line instead.', ru: 'Удочка гнётся, леска пошла. Дай уйти на несколько метров, потом подними и крути. Тянет: уступи, крути, когда устанет. Подведи к самому низкому месту, где сухо и безопасно. К воде за ней не спускайся: лучше обрежь леску.' } } }],
+      after: { en: 'Fresh pilchard every 30 minutes. Rays and small sharks take it too: see Something went wrong.', ru: 'Свежая сардина каждые 30 минут. На неё берут и скаты, и мелкие акулы: смотри «Что-то пошло не так».' },
+      keep: { en: 'Keeping it? One hard hit above the eyes, then straight onto ice: warm fish can make you sick, even cooked.', ru: 'Забираешь? Один сильный удар чуть выше глаз и сразу на лёд: рыбой, полежавшей в тепле, можно отравиться, даже жареной.' },
+    },
+    slug: {
+      fish: ['salmon'], recipe: 'big', hard: true, items: ['surfrod', 'slug', 'pliers', 'ice', 'home'], knot: true,
+      slots: { dawn: 1.1, day: 0.9, dusk: 1.1 },
+      why: { en: 'Fast fish that move along the beach in groups: an empty hour, then several at once. No bait needed.', ru: 'Быстрая рыба, ходит вдоль пляжа стаями: час пусто, потом сразу несколько. Наживка не нужна.' },
+      rig: [{ art: 'rigSlug', en: 'Tie the metal lure straight to the line, by the ring without hooks. No sinker.', ru: 'Привяжи металлическую приманку прямо к леске, за кольцо без крючков. Грузило не нужно.' }],
+      cast: { en: 'Look for a dark moving patch or diving birds. Nothing to see? Cast past the first waves, walk 20 metres every few casts.', ru: 'Ищи тёмное движущееся пятно или птиц, которые ныряют. Ничего не видно? Закидывай за первые волны и каждые несколько забросов проходи метров 20.' },
+      castAt: { jetty: { en: 'Look for a dark moving patch or diving birds. Nothing to see? Cast out, let it sink for a few seconds, wind fast. Stay where you stand safely.', ru: 'Ищи тёмное движущееся пятно или птиц, которые ныряют. Ничего не видно? Закинь, дай пару секунд утонуть и крути быстро. Стой там, где безопасно.' }, rock: { en: 'Look for a dark moving patch or diving birds. Nothing to see? Cast out, let it sink for a few seconds, wind fast. Stay where you stand safely.', ru: 'Ищи тёмное движущееся пятно или птиц, которые ныряют. Ничего не видно? Закинь, дай пару секунд утонуть и крути быстро. Стой там, где безопасно.' }, river: { en: 'Look for a dark moving patch or diving birds. Nothing to see? Cast out, let it sink for a few seconds, wind fast. Stay where you stand safely.', ru: 'Ищи тёмное движущееся пятно или птиц, которые ныряют. Ничего не видно? Закинь, дай пару секунд утонуть и крути быстро. Стой там, где безопасно.' } },
+      throw: 'cast', work: { art: 'rigSlug', film: ['slug', 0, 1] },
+      bite: [{ art: 'biteHold', film: ['slug', 2, 2], en: 'A hard hit. Do not jerk, just keep winding. It jumps: keep the line tight.', ru: 'Сильный удар. Не дёргай, просто крути дальше. Прыгает: держи леску натянутой.' }],
+      after: { en: 'Nobody in an hour? They are not here now: walk on or change to bait.', ru: 'За час никого? Сейчас их тут нет: иди дальше по пляжу или смени на наживку.' },
+      keep: { en: 'Keeping it? One hard hit above the eyes, then straight onto ice: warm fish can make you sick, even cooked.', ru: 'Забираешь? Один сильный удар чуть выше глаз и сразу на лёд: рыбой, полежавшей в тепле, можно отравиться, даже жареной.' },
+    },
+    squid: {
+      fish: ['squid'], items: ['rod', 'jig', 'pliers', 'ice', 'home'], knot: true,
+      slots: { dawn: 1.1, day: 0.6, dusk: 1.1 },
+      why: { en: 'No bait needed. Water must be clear: if you cannot see the bottom near the jetty, choose another plan.', ru: 'Наживка не нужна. Но вода должна быть прозрачной: если у причала не видно дна, выбери другой план.' },
+      rig: [
+        { art: 'rigJig', en: 'Tie the jig straight to the line. That is all. No sinker.', ru: 'Привяжи кальмарницу прямо к леске. Это всё, грузило не нужно.' },
+      ],
+      cast: { en: 'Cast 15-20 metres to the edge of dark weed patches. Jig brings up weed every time? Let it sink for less time.', ru: 'Закинь метров на 15-20, к краю тёмных пятен травы. Каждый раз вытаскиваешь траву? Давай приманке тонуть меньше.' },
+      throw: 'cast', work: { art: 'squidMove', film: ['squid', 0, 3] },
+      bite: [
+        { art: 'biteSquid', film: ['squid', 4, 4], en: 'Feels heavy, like weed? Do not jerk. Wind slowly and never stop.', ru: 'Стало тяжело, будто трава? Не дёргай. Крути медленно и не останавливайся.' },
+      ],
+      after: { en: 'Nothing in 20 minutes? Move along the jetty.', ru: 'За 20 минут ничего? Перейди дальше по причалу.' },
+      land: { en: 'Lift it out smoothly and point it away from you and other people: it shoots ink. Hold the body from behind, keep fingers away from the mouth and the spikes. To free it, turn the jig upside down and shake: the squid slides off. Keeping it: over the bucket. Letting it go: over the water.', ru: 'Вынимай плавно и держи от себя и от людей: стреляет чернилами. Бери за тушку сзади, пальцы подальше от рта и шипов. Чтобы снять, переверни кальмарницу и встряхни: кальмар соскользнёт. Забираешь: над ведром. Отпускаешь: над водой.' },
+      keep: { en: 'Keeping it? Straight onto ice.', ru: 'Забираешь? Сразу на лёд.' },
+    },
+  },
+
+  // General kitchen knowledge, not taken from the research notes.
+  recipes: {
+    crab: {
+      title: { en: 'Boiled crab', ru: 'Варёный краб' }, time: 60, src: ['bloom', 'rspca'],
+      fresh: { en: 'Kill and cook the crab on the day you caught it. Only cooked meat goes into the fridge: eat it by tomorrow.', ru: 'Убей и свари краба в тот же день. В холодильник только варёное мясо, съешь его до завтра.' },
+      need: { en: 'Two bags of ice, sea water, a strong pointed knife, salt, a big pot', ru: 'Два пакета льда, морская вода, крепкий острый нож, соль, большая кастрюля' },
+      steps: [
+        { art: 'crabIce', en: 'Do not put a live crab into boiling water. Bucket: three parts ice, one part sea water, the crab all under, at least 20 minutes. Tap the shell and touch the mouth with the tongs: do the eyes, mouth or legs move? Wait longer. This makes the crab stop moving, it does not kill it. RSPCA, the animal welfare society, accepts only an electric stunner and says that ice may hurt. Do not want to do this? Let the crab go while you are still at the water.', ru: 'Живого краба в кипяток не клади. Ведро: три части льда, одна часть морской воды, краб целиком внутри, не меньше 20 минут. Постучи щипцами по панцирю и тронь рот: шевелятся глаза, рот или ноги? Жди ещё. Так краб замрёт, но не умрёт. RSPCA, общество защиты животных, признаёт только электрический прибор и пишет, что лёд может причинять боль. Не хочешь так? Отпусти краба ещё у воды.' },
+        { art: 'crabSpike', en: 'Kill it at once, before it warms up. Belly up on a board, thick glove on, hold it at the side. Push the tip of a strong pointed knife straight down in two places on the middle line: 1, the shallow hollow behind the eyes; 2, just in front of the tip of the belly flap. The flap is narrow on a male, wide on a female. Keep your hand out of the way of the blade.', ru: 'Сразу убей его, пока не согрелся. Положи на доску брюхом вверх, надень толстую перчатку, держи сбоку. Крепким острым ножом проткни сверху вниз два места на средней линии: 1, неглубокую ямку за глазами; 2, точку прямо перед кончиком пластинки на брюхе. У самца пластинка узкая, у самки широкая. Руку держи в стороне от лезвия.' },
+        { art: 'crabShell', en: 'Lift the shell off from the back edge. Throw away the grey feathery gills and all the soft yellow and brown insides. Rinse well. Do this before cooking: that is the advice of the state because of the algal bloom.', ru: 'Сними панцирь, поддев за задний край. Выброси серые жабры, похожие на перья, и всё мягкое жёлтое и бурое внутри. Хорошо промой. Сделай это до варки: так советует штат из-за цветения водорослей.' },
+        { art: 'crabBoil', en: 'Put the cleaned crabs into strongly boiling salted water, a few at a time. When it boils again, count at least 6 minutes, longer for big ones.', ru: 'Чищеных крабов клади в сильно кипящую солёную воду, понемногу. Когда закипит снова, вари не меньше 6 минут, крупных дольше.' },
+      ],
+      care: { en: 'Ready when the meat is white all through, not glassy.', ru: 'Готово, когда мясо белое насквозь, а не прозрачное.' },
+    },
+    carp: {
+      title: { en: 'Crispy carp', ru: 'Хрустящий карп' }, time: 50,
+      need: { en: 'Lemon or vinegar, salt, flour, oil', ru: 'Лимон или уксус, соль, мука, масло' },
+      steps: [
+        { art: 'cookGut', en: 'Cut the belly open, pull everything out, rinse with cold water. No need to scrape the scales: they come off with the skin.', ru: 'Разрежь брюхо, вынь всё лишнее, промой холодной водой. Чешую не чисти: она уйдёт вместе с кожей.' },
+        { art: 'cookScore', en: 'Cut off the fillets and pull off the skin: that is where the muddy taste sits. Slice across every 3 mm, but not right through. This breaks up the small bones.', ru: 'Срежь филе и сними кожу: привкус тины в ней. Надрежь поперёк каждые 3 мм, но не насквозь. Так мелкие кости почти не чувствуются.' },
+        { art: 'cookFillet', en: 'To lose the muddy taste, soak 30 minutes in cold salted water in the fridge (1 spoon of salt per litre), or with lemon or vinegar. Dry well. Roll in flour, fry in hot oil 4 minutes on each side.', ru: 'Чтобы убрать запах тины, вымочи 30 минут в холодной солёной воде в холодильнике (ложка соли на литр) или с лимоном или уксусом. Обсуши. Обваляй в муке и жарь в горячем масле по 4 минуты с каждой стороны.' },
+      ],
+      care: { en: 'Small bones may remain. Not for small children.', ru: 'Мелкие кости могут остаться. Маленьким детям не давай.' },
+    },
+    float: {
+      title: { en: 'Small fish, fried whole', ru: 'Мелкая рыба, жаренная целиком' }, time: 15,
+      need: { en: 'Flour, salt, oil, lemon', ru: 'Мука, соль, масло, лимон' },
+      steps: [
+        { art: 'cookClean', en: 'Scrape off the scales, cut off the head, open the belly and rinse out.', ru: 'Соскреби чешую, отрежь голову, разрежь брюхо и промой.' },
+        { art: 'cookPan', en: 'Dry with paper, salt, roll in flour. Fry in hot oil 2-3 minutes on each side. Squeeze lemon on top.', ru: 'Обсуши бумажным полотенцем, посоли, обваляй в муке. Жарь в горячем масле по 2-3 минуты с каждой стороны. Полей лимоном.' },
+      ],
+      care: { en: 'Garfish has a long thin backbone, sometimes green. That is normal.', ru: 'У гарфиша длинный тонкий хребет, иногда зелёный. Это нормально.', without: { fish: 'garfish', en: 'Small bones may remain. Not for small children.', ru: 'Мелкие кости могут остаться. Маленьким детям не давай.' } },
+    },
+    bottom: {
+      title: { en: 'Fish baked in foil', ru: 'Рыба в фольге' }, time: 30,
+      need: { en: 'Foil, lemon, garlic, salt, butter or oil', ru: 'Фольга, лимон, чеснок, соль, масло' },
+      steps: [
+        { art: 'cookClean', en: 'Scrape off the scales, open the belly, pull everything out and rinse. The head can stay.', ru: 'Соскреби чешую, разрежь брюхо, вынь всё лишнее и промой. Голову можно оставить.' },
+        { art: 'cookFoil', en: 'Put lemon, garlic and butter inside, salt it, wrap in foil. Oven at 200 °C or a covered barbecue: 15-20 minutes.', ru: 'Положи внутрь лимон, чеснок и масло, посоли, заверни в фольгу. Духовка 200 °C или гриль под крышкой: 15-20 минут.' },
+      ],
+      care: { en: 'Ready when the meat is white and comes off the bone easily.', ru: 'Готово, когда мясо белое и легко отходит от костей.' },
+    },
+    big: {
+      title: { en: 'Big fish, fried in pieces', ru: 'Крупная рыба кусками' }, time: 40,
+      need: { en: 'Flour, salt, oil, lemon', ru: 'Мука, соль, масло, лимон' },
+      steps: [
+        { art: 'cookClean', en: 'Scrape off the scales, open the belly, pull everything out and rinse.', ru: 'Соскреби чешую, разрежь брюхо, вынь всё лишнее и промой.' },
+        { art: 'cookFillet', en: 'Cut the meat off the bones along the back, then into pieces 2-3 cm thick. Dry, salt, roll in flour. Fry in hot oil 4-5 minutes on each side.', ru: 'Срежь мясо с костей вдоль спины, потом нарежь кусками толщиной 2-3 см. Обсуши, посоли, обваляй в муке. Жарь в горячем масле по 4-5 минут с каждой стороны.' },
+      ],
+      care: { en: 'Break the thickest piece: ready when the meat is white inside and falls into flakes. Still glassy? Fry it longer. Freeze what you do not eat today.', ru: 'Разломи самый толстый кусок: готово, когда мясо внутри белое и распадается на слои. Ещё прозрачное? Жарь дольше. Что не съешь сегодня, заморозь.' },
+    },
+    squid: {
+      title: { en: 'Two-minute squid', ru: 'Кальмар за две минуты' }, time: 15,
+      need: { en: 'Garlic, oil, salt, lemon', ru: 'Чеснок, масло, соль, лимон' },
+      steps: [
+        { art: 'cookSquid', en: 'Hold the body, pull the head: the insides come out with it. Pull out the clear plastic-like strip, rub off the dark skin, rinse. Cut the tentacles off below the eyes, keep them, but squeeze out the hard beak in the middle.', ru: 'Держи тушку и потяни за голову: внутренности выйдут вместе с ней. Вынь прозрачную пластинку, сотри тёмную кожу, промой. Щупальца отрежь ниже глаз, они съедобны, но выдави из середины твёрдый клюв.' },
+        { art: 'cookRings', en: 'Cut into rings, dry well. Very hot pan, oil, garlic: 2 minutes, no more, or it turns to rubber. Salt and lemon.', ru: 'Нарежь кольцами, хорошо обсуши. Очень горячая сковорода, масло, чеснок: 2 минуты, не больше, иначе станет резиновым. Соль и лимон.' },
+      ],
+      care: { en: 'Rinse the ink off at once, it stains.', ru: 'Чернила смывай сразу, они оставляют пятна.' },
+    },
+  },
+
+  plans: [
+    { spot: 'goolwa', method: 'carp', months: [2.2, 2.2, 2, 2, 2, 1, 1, 1, 2.4, 2.4, 2.4, 2.2], why: { en: 'Most common catch logged in this channel, and it eats plain bread.', ru: 'В этой протоке его ловят чаще всего, и он берёт на обычный хлеб.' } },
+    { spot: 'causeway', method: 'float', months: [2, 2, 2, 1.8, 1.8, 1, 1, 1, 1.8, 2, 2, 2] },
+    { spot: 'horseshoe', method: 'float', months: [1.9, 1.9, 1.9, 1.9, 1.9, 1.6, 1.6, 1.6, 1.7, 1.7, 1.9, 1.9] },
+    { spot: 'bluff', method: 'squid', months: [1.8, 1.8, 2, 2, 2, 1.8, 1.8, 1.9, 2, 2, 2, 1.8] },
+    { spot: 'screwpile', method: 'squid', months: [1.8, 1.8, 1.9, 1.9, 1.9, 1.5, 1.5, 1.6, 1.9, 1.9, 1.9, 1.8] },
+    { spot: 'causeway', method: 'squid', months: [1.6, 1.6, 1.9, 1.9, 1.9, 1.8, 1.8, 1.8, 1.7, 1.7, 1.7, 1.6] },
+    { spot: 'foreshore', method: 'bottom', months: [1.8, 1.9, 2.3, 2.3, 2.3, 2.2, 2.2, 1.9, 1.8, 1.8, 1.8, 1.8] },
+    { spot: 'horseshoe', method: 'bottom', months: [1.2, 1.2, 2.1, 2.2, 2.2, 2.3, 2.3, 2.3, 1.9, 1.2, 1.2, 1.2] },
+    { spot: 'sugars', method: 'bottom', months: [1.7, 1.7, 1.9, 1.9, 1.9, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8, 1.7] },
+    { spot: 'inman', method: 'bottom', months: [1.4, 1.4, 1.5, 1.5, 1.5, 1.5, 1.5, 1.4, 1.4, 1.4, 1.4, 1.4] },
+    { spot: 'milang', method: 'carp', months: [1.8, 1.8, 1.7, 1.6, 1.5, 1, 1, 1, 1.8, 1.9, 1.9, 1.8], why: { en: 'Carp have been caught from this jetty, and they eat plain bread.', ru: 'С этого причала карпа ловили, и он берёт на обычный хлеб.' } },
+    { spot: 'noarlunga', method: 'float', months: [1.9, 1.9, 1.9, 1.9, 1.9, 1.8, 1.8, 1.8, 1.9, 1.9, 1.9, 1.9] },
+    { spot: 'noarlunga', method: 'bottom', months: [1.4, 1.4, 1.5, 1.6, 1.9, 2, 2, 2, 1.7, 1.5, 1.4, 1.4] },
+    { spot: 'rapid', method: 'float', months: [1.8, 1.8, 1.8, 1.7, 1.6, 1.5, 1.5, 1.5, 1.6, 1.7, 1.8, 1.8] },
+    // Goolwa on both banks, Clayton Bay, the surf beaches and the rarer fish: docs/fishing/lakes-spots.md. `fish` narrows the way of fishing to what lives there.
+    { spot: 'wharf', method: 'carp', months: [2, 2, 1.8, 1.8, 1.8, 0.9, 0.9, 0.9, 2.2, 2.2, 2.2, 2] },
+    { spot: 'wharf', method: 'river', few: true, months: [1.2, 1.2, 1.2, 1.08, 0.96, 0.72, 0.72, 0.84, 1.2, 1.25, 1.25, 1.2] },
+    { spot: 'wharf', method: 'lure', few: true, months: [1.2, 1.2, 1.2, 1.08, 0.96, 0.72, 0.72, 0.84, 1.2, 1.25, 1.25, 1.2] },
+    { spot: 'jaralde', method: 'carp', months: [1.8, 1.8, 1.6, 1.6, 1.6, 0.8, 0.8, 0.8, 1.9, 1.9, 1.9, 1.8] },
+    { spot: 'jaralde', method: 'river', few: true, months: [1, 1, 1, 0.9, 0.8, 0.6, 0.6, 0.7, 1, 1.1, 1.1, 1] },
+    { spot: 'jaralde', method: 'lure', few: true, months: [1, 1, 1, 0.9, 0.8, 0.6, 0.6, 0.7, 1, 1.1, 1.1, 1] },
+    { spot: 'laffin', method: 'carp', months: [1.7, 1.7, 1.5, 1.5, 1.5, 0.8, 0.8, 0.8, 1.8, 1.8, 1.8, 1.7] },
+    { spot: 'laffin', method: 'river', few: true, months: [1, 1, 1, 0.9, 0.8, 0.6, 0.6, 0.7, 1, 1.1, 1.1, 1] },
+    { spot: 'laffin', method: 'lure', few: true, months: [1, 1, 1, 0.9, 0.8, 0.6, 0.6, 0.7, 1, 1.1, 1.1, 1] },
+    { spot: 'sturt', method: 'carp', months: [1.8, 1.8, 1.6, 1.6, 1.6, 0.8, 0.8, 0.8, 1.9, 1.9, 1.9, 1.8] },
+    { spot: 'sturt', method: 'river', few: true, months: [1.25, 1.25, 1.25, 1.13, 1, 0.75, 0.75, 0.88, 1.25, 1.25, 1.25, 1.25] },
+    { spot: 'sturt', method: 'lure', few: true, months: [1.25, 1.25, 1.25, 1.13, 1, 0.75, 0.75, 0.88, 1.25, 1.25, 1.25, 1.25] },
+    { spot: 'valmai', method: 'carp', months: [1.8, 1.8, 1.6, 1.6, 1.6, 0.8, 0.8, 0.8, 1.9, 1.9, 1.9, 1.8] },
+    { spot: 'valmai', method: 'river', few: true, months: [1.1, 1.1, 1.1, 0.99, 0.88, 0.66, 0.66, 0.77, 1.1, 1.21, 1.21, 1.1] },
+    { spot: 'valmai', method: 'lure', few: true, months: [1.1, 1.1, 1.1, 0.99, 0.88, 0.66, 0.66, 0.77, 1.1, 1.21, 1.21, 1.1] },
+    { spot: 'clayton', method: 'carp', months: [2.1, 2.1, 1.9, 1.9, 1.9, 0.9, 0.9, 0.9, 2.3, 2.3, 2.3, 2.1] },
+    { spot: 'clayton', method: 'river', few: true, months: [0.9, 0.9, 0.9, 0.81, 0.72, 0.54, 0.54, 0.63, 0.9, 0.99, 0.99, 0.9] },
+    { spot: 'goolwa', method: 'river', few: true, months: [1.1, 1.1, 1.1, 0.99, 0.88, 0.66, 0.66, 0.77, 1.1, 1.21, 1.21, 1.1] },
+    { spot: 'goolwa', method: 'lure', few: true, months: [1.1, 1.1, 1.1, 0.99, 0.88, 0.66, 0.66, 0.77, 1.1, 1.21, 1.21, 1.1] },
+    { spot: 'goolwa', method: 'bottom', fish: ['mullet'], months: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1] },
+    { spot: 'wharf', method: 'bottom', fish: ['mullet'], months: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1] },
+    { spot: 'valmai', method: 'bottom', fish: ['mullet'], months: [1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1] },
+    { spot: 'goolwa', method: 'bream', months: [1.1, 1.1, 1.1, 1.1, 1.1, 1, 1, 1, 1, 1.1, 1.1, 1.1] },
+    { spot: 'wharf', method: 'bream', months: [1.1, 1.1, 1.1, 1.1, 1.1, 1, 1, 1, 1, 1.1, 1.1, 1.1] },
+    { spot: 'sturt', method: 'bream', few: true, months: [1.1, 1.1, 1.1, 1.1, 1.1, 1, 1, 1, 1, 1.1, 1.1, 1.1] },
+    { spot: 'inman', method: 'bream', months: [1.1, 1.1, 1.1, 1.1, 1.1, 1, 1, 1, 1, 1.1, 1.1, 1.1] },
+    { spot: 'goolwa', method: 'river', fish: ['cod'], months: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+    { spot: 'milang', method: 'river', fish: ['cod'], months: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] },
+    { spot: 'foreshore', method: 'strip', months: [1.3, 1.3, 1.3, 1.2, 0.7, 0.6, 0.6, 0.6, 0.7, 0.8, 1.3, 1.3] },
+    { spot: 'goolwaBeach', method: 'bottom', months: [1.4, 1.4, 1.7, 1.7, 1.7, 1.7, 1.7, 1.7, 1.6, 1.4, 1.4, 1.4] },
+    { spot: 'goolwaBeach', method: 'slug', months: [0.9, 0.9, 1.2, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.2, 1, 0.9] },
+    { spot: 'middleton', method: 'bottom', few: true, months: [1.2, 1.2, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.35, 1.2, 1.2, 1.2] },
+    { spot: 'middleton', method: 'slug', few: true, months: [0.9, 0.9, 1.2, 1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 1.2, 1, 0.9] },
+    { spot: 'goolwaBeach', method: 'surf', months: [1, 1, 1, 1, 0.9, 0.6, 0.6, 0.6, 0.7, 1, 1.05, 1.05] },
+    { spot: 'middleton', method: 'surf', few: true, months: [0.85, 0.85, 0.85, 0.85, 0.8, 0.5, 0.5, 0.5, 0.6, 0.85, 0.9, 0.9] },
+    { spot: 'sugars', method: 'surf', months: [1, 1, 1, 1, 0.9, 0.6, 0.6, 0.6, 0.7, 1, 1.05, 1.05] },
+  ],
+};
+if (typeof module !== 'undefined') module.exports = DATA;
