@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Hook Today</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="version.js"></script>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="tide.js"></script>
+<script src="roads.js"></script>
+<script src="bite.js"></script>
+<script src="hours.js"></script>
+<script src="places.js"></script>
+<script src="shore.js"></script>
+<script src="cards.js"></script>
+<script src="art.js"></script>
+<script src="gear.js"></script>
+<script src="motion.js"></script>
+<script src="today.js"></script>
+<script src="map.js"></script>
+<script src="own.js"></script>
+<script src="trips.js"></script>
+<script src="tackle.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+// How well the conditions of an hour match what a fish needs. Pure functions, no DOM, no network: see test/bite.test.js.
+// The needs come from docs/fishing/factors (literature, one source or more per number) through tools/factors.js.
+// The answer is about the hour and the place. Whether the fish lives there at all is another question: see hours.js.
+const BITE = (() => {
+  // Weak evidence moves the answer less: the weight is pulled towards 1.
+  const TRUST = { high: 1, medium: 0.85, low: 0.6 };
+  // A tie-break counts, but cannot decide alone.
+  const POWER = { main: 1, tie: 0.35 };
+  // Factors of the day that South Australian sources state for a fish (waves, clear water, cloud, moon, size of the tide, rain) come as tie-breaks: see DAY in tools/factors.js.
+  // The others (c === 'day': wind, and what no source of this state says) stay in the table and are passed over here. Wind only warns the person.
+  // The middle of each band. Between two middles the weight slides, so that 19 and 21 km/h are nearly the same.
+  const MID = {
+    wind: { '0-10': 5, '10-20': 15, '20-30': 25, '30+': 35 },
+    wave: { '0-0.5': 0.25, '0.5-1': 0.75, '1-1.5': 1.25, '1.5-2.5': 2, '2.5+': 3 },
+    tide_range: { small: 0.2, medium: 0.5, large: 0.8 },
+    cloud: { clear: 20, overcast: 90 },
+  };
+  // Factors that tell the same story count once, by the strictest of them.
+  const GROUP = { wind: 'sea', wave: 'sea', clarity: 'sea', rain: 'sea', wind_dir: 'sea', moon: 'moon', tide_range: 'moon', month: 'season', water_temp: 'season' };
+  const FLOOR = 0.05;
+  const num = Number.isFinite;
+
+  function slide(mid, w, x) {
+    const pts = Object.entries(mid).filter(([b]) => num(w[b])).map(([b, m]) => [m, w[b]]).sort((a, b) => a[0] - b[0]);
+    if (!pts.length) return null;
+    // Far outside of what the sources speak about nothing is known.
+    const all = Object.values(mid).sort((a, b) => a - b), step = (m, d) => { const i = all.indexOf(m) + d; return i < 0 ? -Infinity : i >= all.length ? Infinity : (all[i] + m) / 2; };
+    if (x < step(pts[0][0], -1) || x > step(pts[pts.length - 1][0], 1)) return null;
+    if (x <= pts[0][0]) return pts[0][1];
+    for (let i = 1; i < pts.length; i += 1) if (x <= pts[i][0]) { const [a, va] = pts[i - 1], [b, vb] = pts[i]; return va + (vb - va) * ((x - a) / (b - a)); }
+    return pts[pts.length - 1][1];
+  }
+  function warmth(w, x) {
+    const { low, best_from: a, best_to: b, high } = w;
+    if (num(a) && x < a) return num(low) ? Math.max(0.2, 0.2 + 0.8 * (x - low) / (a - low)) : x > a - 3 ? 1 - (a - x) * 0.05 : null;
+    if (num(b) && x > b) return num(high) ? Math.max(0.2, 0.2 + 0.8 * (high - x) / (high - b)) : x < b + 3 ? 1 - (x - b) * 0.05 : null;
+    return num(a) || num(b) ? 1 : null;
+  }
+
+  // What one factor says about these conditions: 0..1, or null when the source or the forecast is silent.
+  function value(k, w, c) {
+    const x = c[k];
+    if (x === null || x === undefined) return null;
+    if (k === 'month') return num(w[x - 1]) ? w[x - 1] : null;
+    if (k === 'water_temp') return num(x) ? warmth(w, x) : null;
+    if (MID[k]) return num(x) ? slide(MID[k], w, x) : null;
+    // The light and the bottom come as shares: half an hour of blending at dusk, a cast over sand and weed.
+    if (k === 'light') { let s = 0, n = 0; for (const [b, part] of Object.entries(x)) if (num(w[b])) { s += w[b] * part; n += part; } return n > 0.5 ? s / n : null; }
+    // An angler casts to the best bottom in reach, so the best one counts.
+    if (k === 'bottom') { const v = x.map((b) => w[b]).filter(num); return v.length ? Math.max(...v) : null; }
+    return num(w[x]) ? w[x] : null;
+  }
+
+  // needs: [{ k, w, sure, c: 'main' | 'tie', night, tackle }]. c: the conditions of the hour, by the same keys.
+  function match(needs, c) {
+    const parts = [], unknown = [];
+    for (const n of needs) {
+      if (n.c === 'day' || (n.night && !c.dark)) continue;
+      const raw = value(n.k, n.w, c);
+      if (raw === null) { unknown.push(n.k); continue; }
+      parts.push({ k: n.k, raw, v: Math.max(FLOOR, 1 - (1 - raw) * (TRUST[n.sure] ?? 0.6)), c: n.c });
+    }
+    const by = new Map();
+    for (const p of parts) { const g = GROUP[p.k] || p.k, old = by.get(g); if (!old || p.v < old.v) by.set(g, { ...p, c: old && old.c === 'main' ? 'main' : p.c }); else if (p.c === 'main') old.c = 'main'; }
+    const used = [...by.values()], main = used.filter((p) => p.c === 'main');
+    let sum = 0, all = 0;
+    for (const p of used) { const e = POWER[p.c]; sum += e * Math.log(p.v); all += e; }
+    // The mean says how much fits, the worst main condition holds the rest back: the best tide does not help in the wrong month.
+    const mean = Math.exp(sum / all), worst = main.length ? Math.min(...main.map((p) => p.v)) : mean;
+    const order = (a, b) => (a.c === 'main' ? 0 : 1) - (b.c === 'main' ? 0 : 1);
+    return {
+      s: used.length ? Math.sqrt(mean * Math.min(1, worst)) : null, unknown,
+      // How many main conditions are known.
+      known: main.length,
+      plus: parts.filter((p) => p.raw >= 0.85).sort((a, b) => order(a, b) || b.raw - a.raw).map((p) => p.k),
+      minus: parts.filter((p) => p.raw <= 0.6).sort((a, b) => order(a, b) || a.v - b.v).map((p) => p.k),
+      // Main conditions that stand against, and a wrong season or hour even where they are tie-breaks: with one of them the hour is never called good.
+      against: parts.filter((p) => (p.c === 'main' || p.k === 'month' || p.k === 'light') && p.raw <= 0.6).map((p) => p.k),
+    };
+  }
+
+  // Where the wind comes from, seen from the shore: facing = [from, to], the winds that blow from the water.
+  function side(facing, dir) {
+    if (!facing || !num(dir)) return null;
+    const [a, b] = facing, width = (b - a + 360) % 360, middle = a + width / 2, off = Math.abs(((dir - middle) % 360 + 540) % 360 - 180);
+    return off <= 60 ? 'onshore' : off >= 120 ? 'offshore' : 'cross';
+  }
+  // The age of the moon in days, 0 at new moon. Good to about half a day.
+  const MONTH = 29.530589, moonAge = (t) => ((t / 864e5 - 10962.76) % MONTH + MONTH) % MONTH;
+  function moon(t) {
+    const a = moonAge(t), near = (x) => Math.min(Math.abs(a - x), MONTH - Math.abs(a - x));
+    return near(0) <= 3.7 ? 'new' : near(MONTH / 2) <= 3.7 ? 'full' : 'quarter';
+  }
+  // Pressure over six hours, hPa.
+  function pressure(now, before) {
+    if (!num(now) || !num(before)) return null;
+    const d = now - before;
+    return d <= -2 ? 'falling' : d >= 2 ? 'rising' : now >= 1015 ? 'steady_high' : 'steady_low';
+  }
+
+  return { match, value, side, moon, moonAge, pressure, TRUST };
+})();
+if (typeof module !== 'undefined') module.exports = BITE;
