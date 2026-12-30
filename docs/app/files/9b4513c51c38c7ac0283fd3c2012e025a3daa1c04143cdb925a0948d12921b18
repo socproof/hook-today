@@ -1,0 +1,254 @@
+// The drawing of a tackle card: what hangs on the line, top to bottom or laid on the bottom, with numbered parts.
+// Built from `rig` of a way in cards.js. No words inside the picture: the numbered list under it says them.
+const RIGS = (() => {
+  const INK = '#12312F', GO = '#D63C10', STEEL = '#9AA8A3', LINE = '#5E8580', PAPER = '#F4F0DF', CREAM = '#FBF8EC';
+  const SEA = '#8DBDB6', SAND = '#DCBF84', SANDD = '#A98650', WEED = '#4E6B45', ROCK = '#B79A82', WOOD = '#A07A52', MEAT = '#F1C4AC', LEAD = '#8B9793';
+  const p = (d, c = INK, w = 3) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const f = (d, c, w = 0) => `<path d="${d}" fill="${c}"${w ? ` stroke="${INK}" stroke-width="${w}" stroke-linejoin="round"` : ''}/>`;
+  const dot = (x, y, r, c, w = 2) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="${INK}" stroke-width="${w}"/>`;
+  const at = (x, y, k, body, r = 0) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${body}</g>`;
+  const num = (x, y, n) => `${dot(x, y, 14, CREAM)}<text x="${x}" y="${y + 6}" font-size="17" text-anchor="middle" font-weight="700" font-family="sans-serif" fill="${INK}">${n}</text>`;
+
+  // Hook, eye at 0,0, shank to the right, point curls back under it.
+  const hookD = 'M9 0H56C80 0 80 36 56 36C46 36 41 30 41 20L49 27';
+  const circleD = 'M9 0H52C82 0 82 42 54 42C38 42 32 30 36 16L46 18';
+  const hook = (x, y, k, r = 0, d = hookD) => at(x, y, k, p('M8 0A8 8 0 1 1 8 -.1', INK, 7) + p(d, INK, 7.5) + p('M8 0A8 8 0 1 1 8 -.1', STEEL, 3.6) + p(d, STEEL, 4), r);
+  // Where the bend of a hook is, from its eye: hanging down (r 90) or lying (r 0).
+  const bend = (x, y, k, r) => (r === 90 ? [x - 16 * k, y + 74 * k] : [x + 70 * k, y + 14 * k]);
+  const knot = (x, y) => dot(x, y, 3, INK, 0) + p(`M${x - 6} ${y - 4}l12 8M${x + 6} ${y - 4}l-12 8`, INK, 2);
+  const swivel = (x, y, flat) => at(x, y, 1, p('M0 -14A5 5 0 1 1 -.1 -14', INK, 5) + p('M0 4A5 5 0 1 1 -.1 4', INK, 5) + p('M0 -14A5 5 0 1 1 -.1 -14M0 4A5 5 0 1 1 -.1 4', STEEL, 2) + f('M-5 -6H5V6H-5Z', STEEL, 2), flat ? 90 : 0);
+
+  // Baits, drawn round 0,0, about 36 wide.
+  const fishy = (c, k) => at(0, 0, k, f('M-22 0C-10 -13 8 -11 18 -3L28 -11V11L18 3C8 11 -10 13 -22 0Z', c, 2.2) + dot(-13, -2, 2.2, INK, 0));
+  const BAIT = {
+    prawn: f('M-12 -10C6 -16 20 -6 17 8C14 18 -2 18 -12 12C-4 8 0 2 -3 -2C-6 -6 -10 -6 -12 -10Z', MEAT, 2.2) + p('M2 -8C10 -1 11 7 5 13', '#C9714F', 2.2),
+    fish: fishy('#B9CBC8', 0.9), pilchard: fishy('#8FA9B8', 1.15),
+    strip: f('M-22 -7L18 -9L24 1L16 9L-20 7Z', '#F3E9DE', 2.2) + p('M-14 -2H12', '#C9A79A', 2),
+    worm: p('M-16 8C-14 -12 -2 -12 2 0S14 14 18 -8', INK, 10) + p('M-16 8C-14 -12 -2 -12 2 0S14 14 18 -8', '#C9714F', 6),
+    shell: f('M-14 2C-12 -14 12 -14 16 0C12 14 -8 16 -14 2Z', '#E8B37A', 2.2) + p('M-6 -4C0 2 6 2 10 -2', '#B9774A', 2.2),
+    maggots: ['-7 -3 -35', '6 2 25'].map((q) => { const [x, y, a] = q.split(' ').map(Number); return at(x, y, 1, f('M-11 0C-11 -6 9 -7 12 0C9 7 -11 6 -11 0Z', CREAM, 1.8) + p('M-4 -4v8M2 -5v10', '#C9A79A', 1.2), a); }).join(''),
+    head: f('M-18 -12C4 -16 20 -4 22 0C16 8 2 14 -18 12L-12 0Z', '#B9CBC8', 2.2) + dot(8, -2, 3, INK, 0) + p('M-18 -12L-12 0L-18 12', INK, 2),
+    dough: dot(0, 0, 14, '#F1E2BD', 2.2) + p('M-7 -5q4 -5 9 -3', CREAM, 2.6),
+    corn: ['-8 -5', '8 -3', '0 8'].map((q) => dot(...q.split(' ').map(Number), 8, '#F2C230', 2)).join(''),
+    shrimp: f('M-16 -6C0 -18 20 -8 16 6C13 16 -2 14 -4 6C2 6 6 2 2 -2C-3 -6 -10 -2 -16 -6Z', '#D98C6A', 2.2) + p('M-16 -6L-28 -16M-14 -8L-22 -22M4 12l-4 8M10 9l1 9', INK, 1.6),
+  };
+  const bait = (name, x, y, k = 1, w = null) => {
+    const thing = w ? w.on[0].en : '', half = /^half a/i.test(thing), small = /tiny|sliver/i.test(thing);
+    if (half) return at(x, y, k, f('M-4 -10L18 -3L28 -11V11L18 3L-4 10C0 4 -8 0 -4 -10Z', '#8FA9B8', 2.2));
+    return BAIT[name] ? at(x, y, small ? k * 0.7 : k, BAIT[name]) : '';
+  };
+
+  // Lures, nose (where the line is tied) at 0,0, body to the right.
+  const jigHead = (body) => eyeRing + body + p('M40 4H84', INK, 6) + p('M40 4H84', STEEL, 2.6).replace('/>', ' stroke-dasharray="7 5"/>')
+    + p('M84 4C112 4 112 -30 88 -30L68 -28M68 -28l10 7', INK, 7.5) + p('M84 4C112 4 112 -30 88 -30L68 -28M68 -28l10 7', STEEL, 3.6)
+    + dot(27, 4, 17, LEAD, 2.8) + p('M18 -3q6 -7 14 -5', CREAM, 3.4) + dot(22, 3, 3.4, INK, 0);
+  const treble = (x, y) => at(x, y, 1, p('M0 0V10C0 20 -12 18 -10 10M0 10C0 20 12 18 10 10', INK, 5) + p('M0 0V10C0 20 -12 18 -10 10M0 10C0 20 12 18 10 10', STEEL, 2));
+  const eyeRing = p('M0 0A6 6 0 1 1 12 0A6 6 0 1 1 0 0', INK, 5) + p('M0 0A6 6 0 1 1 12 0A6 6 0 1 1 0 0', STEEL, 2.2);
+  const LURE = {
+    spinner: eyeRing + p('M12 0H104', INK, 3) + f('M24 4C40 34 76 34 80 8C70 -2 36 -4 24 4Z', '#F2C230', 2.4) + f('M72 -7H100V7H72Z', GO, 2) + treble(108, 0),
+    soft: jigHead(f('M40 -8C64 -16 90 -8 108 0L126 -12V18L108 8C90 18 62 20 40 16Z', '#F2E3C9', 2.4)),
+    curl: jigHead(f('M40 -8C60 -12 80 -6 90 3C80 14 60 20 40 16Z', '#F2E3C9', 2.4) + p('M88 3C108 0 130 8 122 24C114 36 98 28 108 20', INK, 10) + p('M88 3C108 0 130 8 122 24C114 36 98 28 108 20', '#F2E3C9', 6)),
+    hard: eyeRing + f('M12 0C30 -22 84 -20 112 -4L126 -14V14L112 4C84 22 30 20 12 0Z', '#8FA9B8', 2.4) + f('M14 4L0 22L26 14Z', CREAM, 2) + dot(30, -4, 5, CREAM, 2) + treble(48, 16) + treble(100, 12),
+    metal: eyeRing + f('M12 0C36 -14 96 -18 118 0C96 14 36 12 12 0Z', STEEL, 2.6) + p('M30 -3C55 -9 85 -10 104 -3', CREAM, 3) + treble(114, 2),
+    surface: eyeRing + f('M14 -10C24 -18 90 -16 120 0C90 14 40 16 14 10C22 4 22 -4 14 -10Z', GO, 2.4) + dot(34, -4, 5, CREAM, 2) + treble(52, 13) + treble(116, 6),
+    spinnerbait: eyeRing + p('M12 0L60 -38M12 0L66 28', INK, 3.4) + f('M58 -40C74 -60 96 -44 84 -30C74 -28 62 -32 58 -40Z', '#F2C230', 2.4) + dot(70, 30, 10, LEAD, 2.4) + p('M78 30C98 36 112 26 102 12M102 12l-2 9', INK, 5) + p('M78 30l30 -10M78 30l32 2M78 30l28 14', WEED, 3.4),
+    jig: eyeRing + f('M12 0C34 -18 80 -16 108 -2C80 14 40 16 12 0Z', '#E8892B', 2.4) + dot(30, -3, 6, CREAM, 2) + f('M36 9C44 26 66 26 72 9Z', LEAD, 2.2) + p('M106 -2C118 -2 126 -10 122 -20M106 -2C118 -2 126 8 122 18M106 -2C120 -2 134 -8 134 -18M106 -2C120 -2 134 6 134 16', INK, 2.6),
+  };
+
+  const water = (y) => f(`M0 ${y}C90 ${y - 3} 220 ${y + 3} 320 ${y - 2}V420H0Z`, SEA);
+  const sand = f('M0 390C80 384 220 396 320 388V420H0Z', SAND) + p('M30 405h12M150 410h12M250 402h12', SANDD, 2.6);
+  const GROUND = {
+    sand,
+    weed: sand + [20, 56, 232, 272, 300].map((x) => f(`M${x - 8} 394C${x - 14} 366 ${x - 2} 366 ${x} 350C${x + 2} 368 ${x + 12} 372 ${x + 8} 394Z`, WEED)).join(''),
+    rock: sand + f('M0 396L14 366L44 358L68 378L78 398ZM232 398L252 368L284 362L320 382V398Z', ROCK, 2.4),
+    snags: sand + p('M-6 408C60 394 120 406 190 396S300 376 330 380', INK, 18) + p('M-6 408C60 394 120 406 190 396S300 376 330 380', WOOD, 13) + p('M250 388C258 366 280 362 286 346M70 400C74 382 64 372 52 362', INK, 11) + p('M250 388C258 366 280 362 286 346M70 400C74 382 64 372 52 362', WOOD, 6),
+  };
+
+  const EDGE = {
+    sand,
+    weed: sand + [10, 30, 296, 312].map((x) => f(`M${x - 8} 394C${x - 14} 366 ${x - 2} 366 ${x} 350C${x + 2} 368 ${x + 12} 372 ${x + 8} 394Z`, WEED)).join(''),
+    rock: sand + f('M0 398L6 378L22 372L34 398ZM296 398L304 370L320 364V398Z', ROCK, 2.4),
+    snags: sand + p('M-6 408H36M12 408L28 388M290 406H330M308 406L294 384M308 406L316 392', INK, 11) + p('M-6 408H36M12 408L28 388M290 406H330M308 406L294 384M308 406L316 392', WOOD, 6),
+  };
+  const T = (en, ru) => ({ en, ru });
+  const low = (x) => x.charAt(0).toLowerCase() + x.slice(1);
+  // The first lure of the list names the thing; a squid jig is often listed by its size alone.
+  const curly = (w) => /curly|twister|grub/i.test(w.on[0].en) && !/paddle/i.test(w.on[0].en);
+  const lureArt = (r, w) => (r.lure === 'soft' && curly(w) ? LURE.curl : LURE[r.lure] || LURE.soft);
+  // A soft lure hangs on a jig head: the card says how heavy.
+  const headText = (w) => {
+    const m = /jig head/i.test(tied(w)) && /(about |up to )?(\d+(?:-\d+)?) ?g\b/.exec(tied(w)), g = m ? [`, ${m[1] || ''}${m[2]} g`, `, ${{ 'about ': 'около ', 'up to ': 'до ' }[m[1]] || ''}${m[2]} г`] : ['', ''];
+    return T(`Jig head: a lead ball with a hook${g[0]}. Thread the lure onto the hook.`, `Джиг-головка: свинцовый шарик с крючком${g[1]}. Приманку надевают на крючок.`);
+  };
+  const lureText = (r, w) => (r.lure === 'jig' && !/jig/i.test(w.on[0].en) ? T(`Squid jig. ${w.on[0].en}`, `Кальмарница (squid jig). ${w.on[0].ru}`) : w.on[0]);
+  const tied = (w) => w.tie.map((x) => x.en).join(' ');
+  const isCircle = (w) => /circle hook/i.test(tied(w));
+  const isLong = (w) => /long[- ]shank/i.test(tied(w)) || (w.items || []).includes('hook12');
+  const onHook = (r, w) => {
+    const thing = w.on[0], many = r.hooks > 1, size = r.hook ? [` size ${r.hook}`, ` № ${r.hook}`] : ['', ''];
+    const kind = isCircle(w) ? ['ircle hook', 'Круговой крючок', 'круговых крючка'] : null;
+    const name = [kind ? (many ? `${r.hooks} circle hooks` : 'Circle hook') : many ? `${r.hooks} hooks` : 'Hook', kind ? (many ? `${r.hooks} ${kind[2]}` : kind[1]) : many ? `${r.hooks} крючка` : 'Крючок'];
+    const more = [`${kind ? ' (the point turns inwards)' : ''}${isLong(w) ? ', long shank' : ''}`, `${kind ? ' (жало загнуто внутрь)' : ''}${isLong(w) ? ', с длинным цевьём' : ''}`];
+    const hidden = /hidden|cover the hook/i.test(thing.en);
+    return T(`${name[0]}${size[0]}${more[0]}. On ${many ? 'each' : 'it'}: ${low(thing.en)}.${hidden ? '' : ' Leave the point showing.'}`, `${name[1]}${size[1]}${more[1]}. На ${many ? 'каждом' : 'нём'}: ${low(thing.ru)}.${hidden ? '' : ' Остриё оставь открытым.'}`);
+  };
+  const sinkerText = (r) => {
+    const g = r.weight ? [`, ${r.weight} g`, `, ${r.weight} г`] : ['', ''];
+    return {
+      shot: r.one ? T('One small split shot: a tiny weight pinched onto the line.', 'Одна дробинка: крошечный грузик, зажимается на леске.') : T('Split shot: tiny weights pinched onto the line.', 'Дробинки: крошечные грузики, зажимаются на леске.'),
+      ball: T(`Round sliding sinker${g[0]}. The line runs through it.`, `Круглое скользящее грузило${g[1]}. Леска проходит сквозь него.`),
+      star: T(`Sinker at the very bottom, tied at the end${g[0]}.`, `Грузило в самом низу, привязано на конце${g[1]}.`),
+      spoon: T(`Flat sinker${g[0]}.`, `Плоское грузило${g[1]}.`),
+      berley: T(`Berley sinker${g[0]}: put berley (food that draws fish) inside.`, `Грузило-кормушка${g[1]}: внутрь положи прикормку.`),
+    }[r.sinker];
+  };
+  const leaderText = (r, w) => {
+    const m = /(\d+(?:-\d+)?) cm of [a-z ]*leader/.exec(tied(w)) || /(\d+(?:-\d+)?) cm of [a-z ]*line/.exec(tied(w)) || /about (1) m of leader/.exec(tied(w)), len = !m ? ['', ''] : m[1] === '1' ? [', about 1 m long', ', длиной около 1 м'] : [`, ${m[1]} cm long`, `, длиной ${m[1]} см`];
+    if (r.leader === 'yes') return /short leader/i.test(tied(w)) ? T('Leader: a short piece of clear line.', 'Поводок: короткий кусок прозрачной лески.') : T(`Leader: a piece of clear line${len[0]}.`, `Поводок: кусок прозрачной лески${len[1]}.`);
+    const thick = parseFloat(r.leader) >= 20 || /thick[^.,]*leader/i.test(tied(w)), thin = !thick && /thin[^.,]*(leader|line)/i.test(tied(w)) || (!thick && parseFloat(r.leader) <= 4);
+    const size = thick ? ['thick ', 'толстая '] : thin ? ['thin ', 'тонкая '] : ['', ''];
+    return T(`Leader: ${size[0]}clear line, ${r.leader} kg${len[0]}.`, `Поводок: ${size[1]}прозрачная леска, ${r.leader} кг${len[1]}.`);
+  };
+  const joinText = (r) => (r.swivel ? T('Swivel: a small turning link. The leader starts here.', 'Вертлюжок: маленькое крутящееся звено. Отсюда начинается поводок.') : T('Knot: the leader is tied to your line.', 'Узел: поводок привязан к твоей леске.'));
+  const sinkerShape = (kind, x, y, flat) => {
+    if (kind === 'ball') return dot(x, y, 17, LEAD, 2.4) + p(`M${x - 8} ${y - 8}q6 -5 12 -3`, CREAM, 3) + (flat ? dot(x - 16, y, 3, INK, 0) + dot(x + 16, y, 3, INK, 0) : dot(x, y - 16, 3, INK, 0) + dot(x, y + 16, 3, INK, 0));
+    if (kind === 'shot') return flat ? dot(x - 8, y, 6, LEAD) + dot(x + 6, y, 6, LEAD) : dot(x, y - 7, 6, LEAD) + dot(x, y + 6, 6, LEAD);
+    if (kind === 'spoon') return f(`M${x - 22} ${y}C${x - 14} ${y - 14} ${x + 14} ${y - 14} ${x + 22} ${y}C${x + 14} ${y + 14} ${x - 14} ${y + 14} ${x - 22} ${y}Z`, LEAD, 2.4);
+    if (kind === 'berley') {
+      const coil = `M${x} ${y - 24}` + [-18, -8, 2, 12].map((d) => `C${x + 26} ${y + d - 2} ${x + 22} ${y + d + 10} ${x} ${y + d + 6}C${x - 22} ${y + d + 2} ${x - 26} ${y + d + 10} ${x} ${y + d + 10}`).join('') + `V${y + 28}`;
+      return f(`M${x - 13} ${y - 14}H${x + 13}V${y + 14}H${x - 13}Z`, '#D5D8BB') + p(coil, INK, 5) + p(coil, STEEL, 2.2) + f(`M${x - 8} ${y + 24}H${x + 8}L${x + 5} ${y + 32}H${x - 5}Z`, LEAD, 2);
+    }
+    return at(x, y, 0.95, f('M0 -22L6 -8L21 -10L11 2L19 16L4 11L-5 23L-8 9L-23 7L-11 -2L-15 -16L-3 -9Z', LEAD, 2.4));
+  };
+
+  // Every layout returns the picture and the parts: [where the number stands, what it points at, what it is].
+  const hanging = (r, w) => {
+    const x = 120, parts = [], jig = r.type === 'jigfloat', spike = r.type === 'spike', big = r.extra === 'bigfloat', text = tied(w);
+    const two = /between two stoppers/i.test(text), twin = /swivel[^.]*at each end/i.test(text), both = /another just above the hook/i.test(text), near = /shot \d+ cm above the hook/i.exec(text);
+    const one = both || /(one small|a) split shot/i.test(text) && !/one or two/i.test(text);
+    let s = water(118) + (GROUND[r.ground] || sand) + p(`M232 -6C190 14 ${x} 14 ${x} 48V96`, LINE, 3.4);
+    if (r.stopper) {
+      s += p(`M${x} 56V72`, INK, 10) + p(`M${x} 56V72`, GO, 7) + p(`M${x - 5} 60h10M${x - 5} 64h10M${x - 5} 68h10`, INK, 1.6) + p(`M${x + 3} 57l12 -10M${x - 3} 71l-12 10`, INK, 2) + p('M82 42V86M76 51L82 42L88 51M76 77L82 86L88 77', GO, 3) + dot(x, 82, 7, CREAM, 2.4);
+      parts.push([46, [x + 10, 62], T('Stop knot on the line. Slide it to change the depth.', 'Стопор: узелок на леске. Двигаешь его и меняешь глубину.')]);
+      parts.push([80, [x + 9, 82], T('Bead: the float cannot slip past the knot.', 'Бусинка: не даёт поплавку проскочить через узелок.')]);
+    }
+    if (twin) { s += swivel(x, 58); parts.push([50, [x + 9, 58], T('Swivel above the float (a ring that stops twisting). The float slides between the two swivels.', 'Вертлюжок над поплавком. Поплавок скользит между двумя вертлюжками.')]); }
+    const k = big ? 1.3 : 1;
+    s += at(x, 90, k, f('M-12 14C-12 -5 12 -5 12 14V40H-12Z', GO, 2.2) + f('M-11 40H11V60C9 72 -9 72 -11 60Z', CREAM, 2.2));
+    if (r.extra === 'berleyfloat') s += f(`M${x - 14} 160H${x + 14}V188H${x - 14}Z`, '#D5D8BB', 2.4) + p(`M${x - 14} 168l28 12M${x - 14} 180l28 -12`, INK, 1.4);
+    parts.push([r.extra === 'berleyfloat' ? 160 : 122, [x + 14, r.extra === 'berleyfloat' ? 174 : 130], r.extra === 'berleyfloat' ? T('Berley float: put berley (food that draws fish) inside.', 'Поплавок-кормушка: внутрь положи прикормку.') : big ? T('Large float.', 'Крупный поплавок.') : r.stopper ? T('Float. It slides freely on the line.', 'Поплавок, свободно ходит по леске.') : T('Float on the line.', 'Поплавок на леске.')]);
+    s += p(`M${x} ${r.extra === 'berleyfloat' ? 190 : big ? 182 : 162}V${jig || spike ? 268 : 240}`, LINE, 3) + (jig && r.leader ? p(`M${x} 200V268`, PAPER, 3) + p(`M${x} 200V268`, INK, 1.4) + knot(x, 200) : '');
+    if (two) { s += dot(x, 182, 7, CREAM, 2.4) + p(`M${x} 190V204`, INK, 10) + p(`M${x} 190V204`, GO, 7); parts.push([180, [x + 9, 190], T('Second stop knot and bead below the float: it cannot slide down to the hook.', 'Второй стопор с бусинкой под поплавком: не даёт ему съехать к крючку.')]); }
+    if (r.sinker === 'shot') {
+      const at1 = near || r.sinker === 'shot' && jig ? 270 : 210;
+      s += one ? dot(x, at1, 6, LEAD) : sinkerShape('shot', x, at1);
+      parts.push([at1 - 8, [x + 8, at1], near ? T(`One small split shot, ${/\d+/.exec(near[0])[0]} cm above the hook.`, `Одна дробинка, в ${/\d+/.exec(near[0])[0]} см над крючком.`) : sinkerText({ ...r, one })]);
+      if (both) { s += dot(x, 280, 6, LEAD); parts.push([282, [x + 8, 280], T('A second split shot just above the hook.', 'Вторая дробинка прямо над крючком.')]); }
+    } else if (r.sinker !== 'none' && r.sinker) {
+      const low = r.sinker === 'ball' && !(r.leader || r.swivel) ? (r.hooks > 1 ? 230 : 262) : 212;
+      s += sinkerShape(r.sinker, x, low); parts.push([low - 12, [x + 18, low], sinkerText(r)]);
+    }
+    if (jig) {
+      if (r.leader) parts.push([214, [x + 3, 230], leaderText(r, w)]);
+      s += at(x, 268, 1, LURE.jig, 62);
+      parts.push([310, [x + 34, 318], lureText(r, w)]);
+    } else if (spike) {
+      s += p(`M${x} 268V352`, INK, 3) + at(x + 4, 314, 2.1, BAIT.fish, 78) + p(`M${x} 352l-13 -13M${x} 352l13 -13M${x} 352v-18`, INK, 2.6);
+      parts.push([310, [x + 24, 314], w.on[0]]);
+    } else {
+      if (r.leader || r.swivel) {
+        s += p(`M${x} 240V296`, PAPER, 3) + p(`M${x} 240V296`, INK, 1.4) + (r.swivel ? swivel(x, 244) : knot(x, 240));
+        parts.push([238, [x + 9, 242], joinText(r)]);
+        if (r.leader) parts.push([272, [x + 3, 272], leaderText(r, w)]);
+      } else s += p(`M${x} 240V296`, LINE, 3);
+      if (r.hooks > 1) { s += p(`M${x} 262C100 264 84 270 78 280`, INK, 1.6) + knot(x, 262) + hook(78, 282, 0.62, 90) + bait(r.bait, ...bend(78, 282, 0.62, 90), 0.85); parts.push([[60, 244], [96, 268], T('Knot with a short side line for the second hook.', 'Узел с коротким боковым поводком для второго крючка.')]); }
+      if (r.extra === 'cork') { s += dot(x, 286, 7, GO, 2); parts.push([306, [x + 8, 287], T('Cork or foam bead: lifts the bait a little.', 'Пробка или пенный шарик: чуть приподнимает наживку.')]); }
+      s += hook(x, 298, 0.82, 90, isCircle(w) ? circleD : hookD) + bait(r.bait, x - 8, bend(x, 298, 0.82, 90)[1] - 4, 1, w);
+      parts.push([340, [x + 14, 352], onHook(r, w)]);
+    }
+    return { s, parts };
+  };
+
+  const paternoster = (r, w) => {
+    const x = 172, n = Math.max(1, Math.min(3, r.hooks || 1)), ys = { 1: [230], 2: [150, 250], 3: [112, 188, 264] }[n], parts = [];
+    let s = water(70) + (GROUND[r.ground] || sand) + p(`M300 -6C250 20 ${x} 16 ${x} 48`, LINE, 3.4) + p(`M${x} 48V368`, INK, 2);
+    if (r.leader || r.swivel) {
+      s += r.swivel ? swivel(x, 56) : knot(x, 56);
+      parts.push([48, [x + 9, 56], joinText(r)]);
+    }
+    if (r.leader) parts.push([n === 3 ? 150 : 100, [x + 3, n === 3 ? 150 : 100], leaderText(r, w)]);
+    if (r.lure) {
+      s += p(`M${x} ${ys[0]}C150 ${ys[0] - 4} 130 ${ys[0]} 118 ${ys[0] + 6}`, INK, 1.8) + knot(x, ys[0]) + `<g transform="translate(118 ${ys[0] + 6}) scale(-0.8 0.8)">${lureArt(r, w)}</g>`;
+      if (/clip|snap/i.test(tied(w))) s += p(`M111 ${ys[0] + 6}a7 5 0 1 0 14 0a7 5 0 1 0 -14 0`, INK, 2);
+      if (/clip|snap/i.test(tied(w))) parts.push([ys[0] - 40, [120, ys[0] + 4], T('Clip (snap): change the lure without a new knot.', 'Застёжка: меняешь приманку без нового узла.')]);
+      parts.push([ys[0] + 50, [70, ys[0] + 20], lureText(r, w)]);
+    } else ys.forEach((y) => { s += p(`M${x} ${y}C148 ${y - 4} 120 ${y} 106 ${y + 10}`, INK, 1.8) + knot(x, y) + hook(106, y + 12, 0.62, 90, isCircle(w) ? circleD : hookD) + bait(r.bait, ...bend(106, y + 12, 0.62, 90), 0.85); });
+    if (!r.lure) parts.push([ys[n - 1] + 40, [112, ys[n - 1] + 52], onHook({ ...r, hooks: n }, w)]);
+    s += sinkerShape(r.sinker === 'none' || !r.sinker ? 'star' : r.sinker, x, 368);
+    const kind = r.sinker === 'none' || !r.sinker ? 'star' : r.sinker, text = sinkerText({ ...r, sinker: kind });
+    if (kind === 'ball') s += swivel(x, 396);
+    parts.push([366, [x + 20, 368], kind === 'ball' ? T(`${text.en} Tie a swivel under it so that it stays on.`, `${text.ru} Привяжи под ним вертлюжок, чтобы не слетело.`) : text]);
+    return { s, parts, side: 270 };
+  };
+
+  // Running sinker or nothing at all: the rig lies on the bottom.
+  const lying = (r, w) => {
+    const y = 372, parts = [], sink = r.sinker && r.sinker !== 'none', join = r.leader || r.swivel;
+    let s = water(70) + (EDGE[r.ground] || sand) + p(`M-6 30C24 120 4 ${y} 40 ${y}H${join ? 118 : 216}`, LINE, 3.4);
+    if (sink) { s += sinkerShape(r.sinker, 62, y, true); parts.push([[46, 314], [62, y - 16], sinkerText(r)]); }
+    if (join) {
+      s += p(`M118 ${y}H216`, INK, 1.6) + (r.swivel ? swivel(118, y, true) : knot(118, y));
+      parts.push([[96, 274], [118, y - 10], joinText(r)]);
+      if (r.leader) parts.push([[154, 314], [168, y - 2], leaderText(r, w)]);
+    }
+    if (r.extra === 'cork' && r.sinker === 'berley') {
+      s = water(70) + (EDGE[r.ground] || sand) + p(`M-6 30C24 120 30 ${y - 60} 70 ${y - 20}`, LINE, 3.4) + p(`M70 ${y - 20}C130 ${y + 14} 190 ${y} 236 ${y - 62}`, INK, 1.6) + sinkerShape('berley', 70, y - 20) + dot(236, y - 68, 11, GO, 2) + p(`M175 ${y - 11}C180 ${y} 186 ${y + 4} 194 ${y + 4}`, INK, 1.6) + hook(194, y + 4, 0.6, 0) + bait(r.bait, ...bend(194, y + 4, 0.6, 0));
+      return { s, parts: [[[70, 250], [70, y - 40], sinkerText(r)], [[150, 290], [140, y - 2], T('Thin line below the sinker.', 'Тонкая леска ниже грузила.')], [[252, 402], [226, y + 14], onHook(r, w)], [[272, 250], [242, y - 74], T('Cork at the very end: lifts the bait a little.', 'Пробка на самом конце: чуть приподнимает наживку.')]] };
+    }
+    if (r.hooks > 1) s += p(`M176 ${y}C180 342 186 338 196 334`, INK, 1.6) + hook(196, 334, 0.6) + bait(r.bait, ...bend(196, 334, 0.6, 0), 0.8);
+    if (r.extra === 'cork') { s += dot(204, y, 8, GO, 2); parts.push([[192, 408], [204, y + 8], T('Cork or foam bead: lifts the bait a little.', 'Пробка или пенный шарик: чуть приподнимает наживку.')]); }
+    s += hook(216, y, 0.8, 0, isCircle(w) ? circleD : hookD) + bait(r.bait, bend(216, y, 0.8, 0)[0], y + 12);
+    parts.push([[258, 292], [250, y - 4], onHook(r, w)]);
+    return { s, parts };
+  };
+
+  const lure = (r, w) => {
+    const y = r.lure === 'surface' ? 84 : /bottom/i.test(w.how ? w.how.en : '') ? 330 : 250, parts = [], nose = 118, join = r.leader || r.swivel;
+    let s = water(70) + (GROUND[r.ground] || sand) + p(`M-6 40C20 ${y > 150 ? y - 100 : y - 4} 40 ${y} 70 ${y}`, LINE, 3.4) + p(`M70 ${y}H${nose}`, join ? INK : LINE, join ? 1.6 : 3.4);
+    if (join) {
+      s += r.swivel ? swivel(70, y, true) : knot(70, y);
+      const up = y > 150 ? -70 : 66;
+      parts.push([[46, y + up], [70, y - 10], joinText(r)]);
+      if (r.leader) parts.push([[104, y + up], [112, y - 2], leaderText(r, w)]);
+    }
+    if (r.sinker && r.sinker !== 'none') { s += sinkerShape(r.sinker, 98, y, true); parts.push([[98, y + 56], [98, y + 18], sinkerText(r)]); }
+    const low2 = Math.min(y + 64, 370);
+    s += at(nose, y, r.lure === "soft" || r.lure === "jig" || r.lure === "metal" || r.lure === "surface" || r.lure === "hard" ? 1.45 : 1.3, lureArt(r, w)) + p(`M276 ${low2}H180M194 ${low2 - 10}L180 ${low2}L194 ${low2 + 10}`, GO, 4);
+    if (/clip|snap/i.test(tied(w))) { s += p(`M${nose - 12} ${y}a7 5 0 1 0 14 0a7 5 0 1 0 -14 0`, INK, 2); parts.push([[112, y + (y > 150 ? -112 : 128)], [nose - 5, y - 6], T('Clip (snap): change the lure without a new knot.', 'Застёжка: меняешь приманку без нового узла.')]); }
+    if (r.lure === 'soft') parts.push([[176, y + (y > 150 ? -74 : 92)], [nose + 39, y + (y > 150 ? -18 : 30)], headText(w)]);
+    parts.push([[240, y + (y > 150 ? -80 : 80)], [240, y + (y > 150 ? (r.lure === "soft" ? -42 : -22) : 16)], lureText(r, w)]);
+    return { s, parts };
+  };
+
+  const net = (r, w) => {
+    const s = water(130) + sand + p('M160 -6V150', LINE, 4) + p('M160 150L70 320M160 150L250 320M160 150V290', INK, 2)
+      + p('M70 320C70 290 250 290 250 320C250 350 70 350 70 320', INK, 6) + p('M70 320L96 376M250 320L224 376M115 339L128 376M205 339L192 376M160 343V376M84 348H236', INK, 1.4) + p('M96 376C96 362 224 362 224 376C224 392 96 392 96 376', INK, 5) + at(160, 366, 1.3, BAIT.head);
+    return { s, parts: [[100, [166, 100], T('Rope. Tie the other end to the jetty.', 'Верёвка. Другой конец привяжи к пирсу.')], [320, [250, 320], T('Drop net: it lies flat on the bottom and closes round the crab as you pull.', 'Сетка: лежит на дне и охватывает краба, когда тянешь.')], [384, [170, 372], w.on[0]]] };
+  };
+
+  const LAYOUT = { float: hanging, jigfloat: hanging, spike: hanging, paternoster, running: lying, free: lying, lure, net };
+  // The picture of one way and the list under it, or nothing where the way has no rig.
+  function draw(w) {
+    if (!w.rig || !LAYOUT[w.rig.type]) return null;
+    const { s, parts, side = 184 } = LAYOUT[w.rig.type](w.rig, w);
+    let last = -99;
+    const marks = parts.map(([where, [tx, ty], text], i) => {
+      // A number beside the line keeps its distance from the one above; a free one stands where it was put.
+      const [nx, ny] = Array.isArray(where) ? where : [side, (last = Math.max(where, last + 31))];
+      return { mark: p(`M${nx} ${ny}L${tx} ${ty}`, INK, 1.6) + num(nx, ny, i + 1), text };
+    });
+    return { svg: `<svg viewBox="0 0 320 420" role="img"><path fill="${PAPER}" d="M0 0H320V420H0Z"/>${s}${marks.map((m) => m.mark).join('')}</svg>`, list: marks.map((m) => m.text) };
+  }
+  return { draw, LURE, BAIT, types: Object.keys(LAYOUT) };
+})();
+if (typeof module !== 'undefined') module.exports = RIGS;
