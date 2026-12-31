@@ -1,0 +1,84 @@
+// One search and one order for every list of places and fish: the list gets shorter with each letter.
+// Loaded after map.js and before app.js, shares their state S and helpers.
+const FIND = {
+  place: { en: 'Find a place', ru: 'Найти место' }, fish: { en: 'Find a fish', ru: 'Найти рыбу' }, both: { en: 'Find a place or a fish', ru: 'Найти место или рыбу' }, order: { en: 'Order', ru: 'Порядок' },
+  p: { best: { en: 'Best chance', ru: 'По шансу' }, near: { en: 'Nearest', ru: 'Ближе' }, az: { en: 'A-Z', ru: 'А-Я' } },
+  f: { best: { en: 'Best chance', ru: 'По шансу' }, az: { en: 'A-Z', ru: 'А-Я' } },
+  nearShut: { en: 'In the places near you:', ru: 'В местах рядом с тобой:' }, noWay: { en: 'Lives here, but the app has no steps for it.', ru: 'Здесь водится, но шагов для неё в приложении нет.' },
+  hits: { en: 'Found', ru: 'Нашлось' }, no: { en: 'Nothing found. Check the spelling or type fewer letters.', ru: 'Ничего не нашлось. Проверь буквы или набери меньше.' },
+  where: { en: 'where to catch it', ru: 'где ловить' }, else_: { en: 'Too far, or no good hours at the chosen time', ru: 'Далеко или без хороших часов в выбранное время' }, elseFish: { en: 'Not near you now', ru: 'Сейчас рядом не ловится' }, onMap: { en: 'on the map', ru: 'на карте' },
+};
+// How to order: what the person chose last, the same on every screen. A list with no chance in it starts from the nearest.
+const sortOf = (kind, best = true) => (S.sort[kind] === 'best' && !best ? 'near' : S.sort[kind]);
+const collators = {};
+const byName = (a, b) => (collators[S.lang] = collators[S.lang] || new Intl.Collator(S.lang, { sensitivity: 'base', numeric: true })).compare(a, b);
+const byPlaceName = (a, b) => byName(L(a.name), L(b.name)), byFishName = (a, b) => byName(fishName(a), fishName(b));
+
+// A name can be typed in either language, any word of it first. Endings are cut: "Гулве" finds "Гулва".
+const plainName = (s) => s.toLowerCase().replace(/ё/g, 'е').replace(/э/g, 'е').replace(/['’]/g, '').replace(/[^a-zа-я0-9]+/g, ' ').trim();
+const queryWords = (q) => plainName(q).split(' ').filter(Boolean).map((w) => (w.length > 3 ? w.replace(/[аеиоуыюя]+$/, '') : w));
+// The district counts from five letters on: with fewer, places come up for a reason nobody can see.
+const placeText = (p, q = '') => `${p.name.en} ${p.name.ru}${plainName(q).length > 4 ? ` ${NEAR.regions[p.region].en} ${NEAR.regions[p.region].ru}` : ''}`;
+const fishText = (f) => [D.fish[f] && D.fish[f].name, OTHER[f]].filter(Boolean).map((n) => `${n.en} ${n.ru}`).join(' ');
+const asked = (key) => plainName(S.q[key] || '');
+// Words that begin with the typed letters. Only when there are none: the letters anywhere.
+// `loose` false: no letters from the middle of a word.
+function matching(list, q, text, loose = true) {
+  const words = queryWords(q); if (!words.length) return list;
+  const all = list.map((x) => [x, ` ${plainName(text(x, q))}`]), pick = (gap) => all.filter(([, n]) => words.every((w) => n.includes(gap + w))).map(([x]) => x), first = pick(' ');
+  return first.length || !loose ? first : pick('');
+}
+const sortBar = (kind, best = true) => `<div class="sorts" role="group" aria-label="${L(FIND.order)}">${Object.entries(FIND[kind]).filter(([k]) => best || k !== 'best').map(([k, name]) => `<button data-sort="${kind}" data-v="${k}" aria-pressed="${k === sortOf(kind, best)}">${L(name)}</button>`).join('')}</div>`;
+const findBox = (key, name) => `<input type="search" class="find" data-q="${key}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="${L(name)}" aria-label="${L(name)}" value="${esc(S.q[key] || '')}">`;
+// Field, order and the list under them. Typing redraws only the list, so the keyboard stays open.
+const finder = (key, kind, { best = true, name = FIND[kind === 'p' ? 'place' : 'fish'] } = {}) => `<div class="finder">${findBox(key, name)}${sortBar(kind, best)}</div><div id="res-${key}">${RESULTS[key]()}</div>`;
+const foundNote = (key, n) => (asked(key) ? `<p class="rule" role="status">${n ? `${L(FIND.hits)}: ${n}` : L(FIND.no)}</p>` : '');
+const minutes = (p) => (outside() || lostHere() ? '' : `<span>${driveTo(p)}\u00a0${L(LISTT.min)}</span>`);
+const orderPlaces = (list, how) => [...list].sort(how === 'az' ? byPlaceName : (a, b) => driveTo(a) - driveTo(b) || kmTo(a) - kmTo(b));
+
+// A field that opens a list with a search in place of a long drop-down list.
+const fishChance = (f) => { const r = placesIn().length ? topOf(f).rows[0] : null; return r ? r.r : null; };
+const byChance = (list, of) => { const m = new Map(list.map((f) => [f, of(f)])); return [...list].sort((a, b) => { const x = m.get(a), y = m.get(b); return x && y ? byMark(x, y) : !x - !y || byFishName(a, b); }); };
+const mapKinds = () => [...new Set(NEAR.places.flatMap((p) => p.fish.filter((r) => (D.fish[r.f] && waysOf(r.f).length) || (!waysOf(r.f).length && cardFor(p, r.f))).map((r) => r.f)))];
+const PICKS = {
+  catchat: { kind: 'p', items: () => NEAR.places.map((p) => p.id), cur: () => S.cp, set: (v) => { S.cp = v; S.cAll = false; } },
+  mapfish: { kind: 'f', items: mapKinds, chance: fishChance, cur: () => S.mapFish, none: () => L(MAPT.any), set: (v) => { S.mapFish = v; S.pin = null; S.cam = null; } },
+  cmpfish: { kind: 'f', items: () => cmpKinds, chance: (f) => { const l = [S.a, S.b].map((id) => sideOf(id, f)).filter((x) => x.w).map((x) => x.r).sort(byMark); return l[0] || null; }, cur: () => S.fa, set: (v) => { S.fa = v; } },
+  wspot: { kind: 'p', items: () => NEAR.places.map((p) => p.id), cur: () => freshOf().spot, set: (v) => { S.fresh = S.fresh || v === freshOf().spot ? { ...freshOf(), spot: v } : { day: freshOf().day, spot: v }; S.noSpot = false; } },
+  wfish: { kind: 'f', items: () => Object.keys(D.fish), chance: fishChance, cur: () => freshOf().f, none: () => L(TRIPT.none), set: (v) => { S.fresh = { ...freshOf(), f: v }; } },
+};
+let cmpKinds = [];
+const pickName = (x, v) => esc(x.kind === 'p' ? L(placeOf(v).name) : fishName(v));
+function pickResults(key) {
+  const x = PICKS[key], how = sortOf(x.kind, x.kind === 'f'), all = x.items(), hits = matching(all, S.q[key] || '', x.kind === 'p' ? (id, w) => placeText(placeOf(id), w) : fishText);
+  const list = x.kind === 'p' ? orderPlaces(hits.map(placeOf), how).map((p) => p.id) : how === 'az' ? [...hits].sort(byFishName) : byChance(hits, x.chance), cur = x.cur();
+  const row = (v, name, more = '') => `<button data-choose="${v}" data-for="${key}" aria-pressed="${v === (cur || '')}"><b>${name}</b>${more}</button>`;
+  return `${foundNote(key, list.length)}${list.length ? `<div class="found opts">${x.none && !asked(key) ? row('', x.none()) : ''}${list.map((v) => row(v, pickName(x, v), x.kind === 'p' ? minutes(placeOf(v)) : '')).join('')}</div>` : ''}`;
+}
+const pickButton = (key, empty, label) => { const x = PICKS[key], v = x.cur(), on = S.pk === key; return `<button class="pickbtn" data-pk="${key}" aria-expanded="${on}" aria-label="${esc(label)}: ${v ? pickName(x, v) : esc(empty)}">${v ? pickName(x, v) : esc(empty)}</button>`; };
+const pickPanel = (key) => (S.pk === key ? `<div class="pickpanel">${finder(key, PICKS[key].kind, { best: PICKS[key].kind === 'f' })}</div>` : '');
+
+const RESULTS = { now: () => nowResults(), list: () => fishResults(), fish: () => whereResults(), tackle: () => tackleResults(), catch: () => catchResults(), map: () => foundList() };
+for (const k of Object.keys(PICKS)) RESULTS[k] = () => pickResults(k);
+
+// Taps on all of the above. Returns true when the tap was handled.
+function tapFind(d) {
+  if (d.sort) { S.sort = { ...S.sort, [d.sort]: d.v }; store.set('sort', S.sort); S.more = { ...S.more, flat: false }; }
+  else if (d.by) S.by = d.by;
+  else if (d.pk) { S.pk = S.pk === d.pk ? null : d.pk; S.q[d.pk] = ''; }
+  else if ('choose' in d) { PICKS[d.for].set(d.choose); S.pk = null; S.q[d.for] = ''; }
+  else if (d.onmap) { open('map', { mapPick: null }); goPin(d.onmap); }
+  else return false;
+  draw(); return true;
+}
+// Android back: first the open list, then the typed words.
+function backFind() {
+  const key = S.view === 'now' && S.by === 'fish' ? 'list' : S.view;
+  if (S.pk) S.pk = null; else if (asked(key)) S.q[key] = ''; else return false;
+  draw(); return true;
+}
+document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.q; if (!k) return; S.q[k] = e.target.value; S.more = { ...S.more, flat: false }; const box = document.getElementById(`res-${k}`); if (box) box.innerHTML = RESULTS[k](); });
+// Enter hides the keyboard: the list is already there.
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset && e.target.dataset.q) e.target.blur(); });
+// The keyboard takes half of the screen: the field goes to the top, the list stays in sight under it.
+document.addEventListener('focusin', (e) => { const t = e.target; if (t.dataset && t.dataset.q) setTimeout(() => { if (document.activeElement === t) t.scrollIntoView({ block: 'start' }); }, 300); });
