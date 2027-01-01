@@ -1,0 +1,102 @@
+// "I caught something": which fish is it, may it be kept here. The answer comes from the same limits and closures as the
+// rest of the app. Loaded before app.js and shares its state S, data D and small helpers.
+const CATCH = {
+  ask: { en: 'Caught one? May you keep it', ru: 'Поймал? Можно ли забрать' },
+  who: { en: 'What did you catch?', ru: 'Кого ты поймал?' }, where: { en: 'Where are you?', ru: 'Где ты сейчас?' }, whereP: { en: 'The rules differ from place to place.', ru: 'Правила в разных местах разные.' },
+  pick: { en: 'Choose the place', ru: 'Выбери место' }, tap: { en: 'Tap the one that looks like yours. Keep the fish wet while you look. You do not know it? Do not touch it.', ru: 'Нажми на похожую. Пока смотришь, держи рыбу мокрой. Не знаешь, кто это? Не трогай руками.' },
+  planned: { en: 'From your plan', ru: 'Из твоего плана' }, nearYou: { en: 'Closest to you', ru: 'Ближе всего к тебе' }, nearTown: { en: 'Closest to', ru: 'Ближе всего к городу' }, others: { en: 'Another place', ru: 'Другое место' },
+  none: { en: 'It is not here, or I am not sure', ru: 'Её здесь нет, или я не уверен' }, all: { en: 'Show every fish in the app', ru: 'Показать всех рыб приложения' }, noArt: { en: 'No picture in the app', ru: 'В приложении без рисунка' },
+  never: { en: 'It is protected. It may never be kept.', ru: 'Она под охраной. Забирать нельзя никогда.' }, rare: { en: 'Not known at this place. It can still turn up', ru: 'Обычно здесь не водится, но попасться может' },
+  keep: { en: 'You may keep it', ru: 'Можно забрать' }, fits: { en: 'You may keep it if it fits the rule', ru: 'Можно забрать, если подходит под правило' },
+  back: { en: 'Let it go at once', ru: 'Сразу отпусти' }, bin: { en: 'Do not put it back', ru: 'Обратно не отпускай' }, unknown: { en: 'Do not keep it for now', ru: 'Пока не забирай' }, kinds: { en: 'It depends on the kind', ru: 'Зависит от вида' },
+  kill: { en: 'Kill it at once: one hard hit above the eyes. Do not leave it at the water.', ru: 'Убей сразу: один сильный удар чуть выше глаз. У воды не оставляй.' }, killBin: { en: 'Introduced fish. Kill it at once with one hard hit above the eyes and put it in a bin. Do not eat fish from here.', ru: 'Завезённая рыба. Сразу убей одним сильным ударом чуть выше глаз и выброси в мусорный бак. Рыбу отсюда не ешь.' },
+  check: { en: '1. Check that it is this one', ru: '1. Проверь, что это она' }, match: { en: '2. Does everything match?', ru: '2. Всё совпало?' }, what: { en: '2. What to do with it', ru: '2. Что с ней делать' }, differs: { en: 'Something does not match? Then it is another fish: go back and choose again, or let it go.', ru: 'Что-то не совпало? Значит, это другая рыба: вернись и выбери снова или отпусти.' },
+  noLook: { en: 'The app has only the picture of this fish, no list of signs. Not sure? Let it go.', ru: 'Примет этой рыбы в приложении нет, только рисунок. Не уверен? Отпусти.' }, noLookArt: { en: 'The app has no picture and no signs of this fish. Not sure? Let it go.', ru: 'Ни рисунка, ни примет этой рыбы в приложении нет. Не уверен? Отпусти.' },
+  unsure: { en: 'Not sure? Let it go', ru: 'Не уверен? Отпусти' }, unsureP: { en: 'Do not touch it with your hands and never eat it: toadfish can kill, even cooked. Cut the line close to its mouth and let it go.', ru: 'Не трогай руками и никогда не ешь: рыба-жаба (toadfish) смертельно ядовита, даже жареная. Обрежь леску у самого рта и отпусти.' },
+  pests: { en: 'First look: carp (whiskers, big scales), redfin (stripes, red fins) and goldfish (gold, no whiskers) may not go back. Looks like one of these? Go back and choose it.', ru: 'Сначала посмотри: карпа (усы, крупная чешуя), редфина (полосы, красные плавники) и золотую рыбку (золотистая, без усов) отпускать нельзя. Похожа? Вернись и выбери её.' },
+  silver: { en: 'Silver perch is protected here.', ru: 'Silver perch здесь под охраной.' }, other: { en: 'The app has no rule for this fish in this water. It is probably another fish: compare again, or let it go.', ru: 'Правила для этой рыбы в этой воде в приложении нет. Скорее всего, это другая рыба: сравни ещё раз или отпусти.' }, bream: { en: 'In some waters bream is closed in these months. This place has not been checked for it. Let it go, or read the official rules.', ru: 'В части вод леща (bream) в эти месяцы забирать нельзя. Это место мы на такой запрет не проверяли. Отпусти или прочитай официальные правила.' }, size: { en: 'The size limit is not in the app.', ru: 'Наименьшего размера в приложении нет.' },
+  app: { en: 'The free state app SA Fishing also shows fish with pictures.', ru: 'Картинки рыб есть и в бесплатном приложении штата SA Fishing.' }, stung: { en: 'It stung or bit you, or it is not a fish', ru: 'Укололо, укусило, или это не рыба' }, here: { en: 'Here', ru: 'Здесь' },
+};
+// No picture and no page of its own, but by law it may not go back.
+const GOLD = { pest: true, src: ['pests'], look: { en: 'Gold, or shaped like a carp, and no whiskers at the mouth.', ru: 'Золотистая или похожа на карпа, усов у рта нет.' }, limit: { en: 'Never put it back.', ru: 'Обратно не отпускать.' } };
+// Protected fish without a page of their own: how to tell them, and why not to touch.
+const CATCHLOOK = {
+  catfish: { en: 'Whiskers and smooth skin without scales. Do not touch it: the fins on its back and sides have venomous spines. Leave it in the water and cut the line at its mouth.', ru: 'Усы и гладкая кожа без чешуи. Руками не трогай: в плавниках на спине и по бокам ядовитые шипы. Не вынимай из воды, обрежь леску у рта.' },
+  silver_perch: { en: 'Grey, with a small head.', ru: 'Серая, с маленькой головой.' },
+};
+// Where the person most likely stands: a trip that runs now, the plan of these hours, the place next to the position of the phone.
+function catchPlace() {
+  const now = Date.now(), near = (a, b) => a - 2 * HOUR < now && b + 3 * HOUR > now, trip = S.trips.find((t) => placeOf(t.spot) && near(t.from, t.to));
+  if (trip) return placeOf(trip.spot).id;
+  const p = store.get('pick', null);
+  if (plain(p) && placeOf(p.spot) && plain(p.when) && near(p.when.from, p.when.to)) return placeOf(p.spot).id;
+  if (S.place !== 'here' || !S.here) return null;
+  const x = NEAR.places.reduce((a, q) => (kmBetween(at0(q), S.here) < kmBetween(at0(a), S.here) ? q : a));
+  return kmBetween(at0(x), S.here) < 1.5 ? x.id : null;
+}
+// The trip a person most likely speaks of: the last one that has begun, else the plan opened in the last three days, else one of today.
+function lastTrip() {
+  const now = Date.now(), all = S.trips.filter((t) => placeOf(t.spot)), begun = all.filter((t) => t.from <= now).sort((a, b) => b.from - a.from)[0], p = store.get('pick', null), w = plain(p) && placeOf(p.spot) && plain(p.when) && p.when;
+  if (begun) return { spot: placeOf(begun.spot).id, f: begun.f, day: iso(localDate(begun.from)) };
+  if (w && w.from <= now && now - w.to < 72 * HOUR) return { spot: placeOf(p.spot).id, f: p.fish, day: iso(localDate(w.from)) };
+  const next = all.filter((t) => iso(localDate(t.from)) === iso(today())).sort((a, b) => a.from - b.from)[0];
+  return next ? { spot: placeOf(next.spot).id, f: next.f, day: iso(today()) } : null;
+}
+// One tap in place of a search: a person holds a live fish. The place is offered with its name, never taken for granted.
+function catchQuick() {
+  const t = lastTrip(), next = S.trips.filter((x) => placeOf(x.spot)).sort((a, b) => a.from - b.from)[0], mine = t ? t.spot : next ? placeOf(next.spot).id : null, known = S.place && !(S.place === 'here' && !S.here) && !outside();
+  const near = known ? [...NEAR.places].sort((a, b) => kmTo(a) - kmTo(b)).filter((p) => p.id !== mine).slice(0, 3).sort((a, b) => driveTo(a) - driveTo(b)) : [];
+  const box = (title, list) => (list.length ? `<p><b>${title}</b></p><div class="found">${list.map((p) => `<button data-choose="${p.id}" data-for="catchat"><b>${esc(L(p.name))}</b>${minutes(p)}</button>`).join('')}</div>` : '');
+  return `${box(L(CATCH.planned), mine ? [placeOf(mine)] : [])}${box(S.place === 'here' ? L(CATCH.nearYou) : `${L(CATCH.nearTown)} ${known ? placeName(S.place) : ''}`, near)}${mine || near.length ? `<p><b>${L(CATCH.others)}</b></p>` : ''}`;
+}
+// Every fish of the place, the closed ones too: they bite all the same. In fresh water also the protected ones.
+function catchFish(p) {
+  if (S.cAll) return [...new Set([...Object.keys(D.fish), ...NEAR.places.flatMap((q) => q.fish.map((r) => r.f))])].sort((a, b) => !!picKey(b) - !!picKey(a));
+  const rank = { common: 0, sometimes: 1, rare: 2 }, m = today().m, list = [...p.fish].sort((a, b) => inSeason(b, m) - inSeason(a, m) || (rank[a.chance] ?? 3) - (rank[b.chance] ?? 3)).map((r) => r.f);
+  return [...new Set([...list, ...(spotOf(p.id).fresh ? ['cod', 'catfish', 'silver_perch', 'goldfish'] : [])])].sort((a, b) => !!picKey(b) - !!picKey(a));
+}
+// A fish the list of the place does not name follows the closures of the nearest place in the same water. Snapper on the west coast is shut to the same day as in the gulfs.
+const catchRow = (p, f) => p.fish.find((r) => r.f === f) || (p.zone ? { f } : null) || (f === 'bream' ? { f } : null) || (NEAR.places.filter((q) => (p.sea && f === 'snapper' ? q.gulf : !!q.gulf === !!p.gulf && q.sea === p.sea && (!!q.spencer === !!p.spencer || f === 'snapper')) && q.water !== 'reservoir' && q.fish.some((r) => r.f === f)).sort((a, b) => kmBetween(at0(a), at0(p)) - kmBetween(at0(b), at0(p)))[0] || { fish: [] }).fish.find((r) => r.f === f) || { f };
+function catchAnswer(p, f) {
+  const x = f === 'goldfish' ? GOLD : D.fish[f] || D.kin[f], spot = spotOf(p.id), date = today(), row = catchRow(p, f), src = x ? srcLinks(srcAt(p, x)) : '';
+  if (x && x.pest) return { kind: 'bin', text: spot.noEat ? L(CATCH.killBin) : `${L(CATCH.kill)} ${L(x.limit)}`, src };
+  if (shutUntil(p) >= iso(date)) return { kind: 'back', text: T('closed'), src: link('line', D.rules.officialUrl, T('official')) };
+  if (p.release) return { kind: 'back', text: L(TODAY.care.release), src: '' };
+  const only = lawsOf(p).find((i) => /^From this lake only redfin/.test(NEAR.laws[i].en));
+  if (only !== undefined) return { kind: 'back', text: `${L(NEAR.laws[only])}.`, src: link('line', NEAR.laws[only].url, T('source')) };
+  const listed_ = p.fish.some((r) => r.f === f), official = p.zone ? srcLinks([LAWPAGE[p.zone]]) : link('line', D.rules.officialUrl, T('official'));
+  if (p.zone ? !(x && x.zones && x.zones[p.zone]) : D.fish[f] && f !== 'cod' && !lawOf(D, f, spot.zone)) return { kind: 'unknown', text: L(CATCH.other), src: official };
+  if (f === 'bream' && !listed_ && !spot.bream && [8, 9, 10, 11, 12, 1].includes(date.m)) return { kind: 'unknown', text: L(CATCH.bream), src: official };
+  if (f === 'silver_perch' && p.water === 'reservoir') { const n = lawsOf(p).find((i) => /^In the reservoir/.test(NEAR.laws[i].en)); return { kind: 'unknown', text: `${n === undefined ? '' : `${L(NEAR.laws[n])}. `}${L(CATCH.size)}`, src: official }; }
+  if (['cod', 'catfish'].includes(f) || shutNow(p, row, date)) return { kind: 'back', text: ['cod', 'catfish'].includes(f) ? L(CATCH.never) : shutText(f, { ...row.closed, p }).replace(` ${L(TODAY.shutLet)}`, ''), src: shutSrc(f, p) || src };
+  if (f === 'silver_perch') return { kind: 'back', text: L(CATCH.silver), src: srcLinks(['pests']) };
+  if (spot.noEat) return { kind: 'back', text: T('onlyFun'), src };
+  if (!x) return { kind: 'unknown', text: L(TODAY.noRules), src: link('line', D.rules.officialUrl, T('official')) };
+  const { text, stale, old } = limitOf(p.id, f, date), more = `${old ? `<p class="note">${T('oldRules')}</p>` : ''}${link('line', D.rules.officialUrl, T('official'))}`;
+  if (stale || /not in the app|official table/.test(x.limit.en)) return { kind: 'unknown', text, src: src + more };
+  return { kind: f === 'shark' ? 'kinds' : /^Any size/.test(x.limit.en) ? 'keep' : 'fits', text, src: old ? src + more : src };
+}
+function catchResults() {
+  const all = catchFish(placeOf(S.cp)), hits = matching(all, S.q.catch || '', fishText), list = sortOf('f') === 'az' ? [...hits].sort(byFishName) : hits;
+  const tile = (f) => `<button data-caught="${f}">${picKey(f) ? ART[picKey(f)]() : `<small>${L(CATCH.noArt)}</small>`}<span>${cap(nameOf(f))}</span></button>`;
+  // Not on the list of the place: the other fish of the app, the rules are worked out for them too.
+  if (!list.length) { const more = matching([...new Set([...Object.keys(D.fish), ...NEAR.places.flatMap((q) => q.fish.map((r) => r.f))])], S.q.catch || '', fishText).sort(byFishName); if (more.length) return `<p class="rule" role="status">${L(CATCH.rare)}: ${more.length}</p><div class="tiles">${more.map(tile).join('')}</div>`; }
+  return `${foundNote('catch', list.length)}<div class="tiles">${list.map(tile).join('')}</div>`;
+}
+function catchView() {
+  const p = placeOf(S.cp);
+  const choose = `<div class="field"><p class="lead"><b>${L(CATCH.where)}</b> ${p ? '' : L(CATCH.whereP)}</p>${p ? '' : catchQuick()}${pickButton('catchat', L(CATCH.pick), L(CATCH.where))}${pickPanel('catchat')}</div>`;
+  return `<main>${backTop()}<h1>${L(CATCH.who)}</h1>${choose}${p ? `<p>${L(CATCH.tap)}</p>${finder('catch', 'f')}<button class="line help" data-caught="?">${L(CATCH.none)}</button>` : ''}</main>${tabs('')}`;
+}
+function caughtView() {
+  const p = placeOf(S.cp), f = S.cf, fresh = spotOf(p.id).fresh, stung = `<button class="line help" data-help="strange">${L(CATCH.stung)}</button>`, go = `<button class="line" data-help="release">${T('letGo')}</button>`;
+  if (f === '?') return `<main>${backTop()}<h1>${L(CATCH.unsure)}</h1>${fresh ? `<p class="note danger">${WARN}<span>${L(CATCH.pests)}</span></p>` : ''}<div class="verdict v-back"><b>${L(CATCH.back)}</b><p>${L(CATCH.unsureP)}</p></div>${fresh ? `${p.water === 'reservoir' ? '' : `<p class="note">${T('riverKin')}</p>`}${srcLinks(['pests'])}` : ''}<div class="btns">${go}${stung}${S.cAll ? '' : `<button class="line" data-catchall>${L(CATCH.all)}</button>`}</div><p>${L(CATCH.app)}</p></main>${tabs('')}`;
+  const a = catchAnswer(p, f), x = f === 'goldfish' ? GOLD : D.fish[f], crab = /crab|yabby/.test(f), keep = ['keep', 'fits', 'kinds'].includes(a.kind), way = crab ? 'crab' : f === 'squid' ? 'squid' : 'bottom';
+  // Some fish have no list of signs: nothing to match then.
+  const signs = !!(x || CATCHLOOK[f]);
+  const own = lawsOf(p).filter((i) => lawFits(i, [f]) && !lawFits(i, []) && !isMulloway(i) && !/^Snapper/.test(NEAR.laws[i].en));
+  return `<main>${backTop()}<h1>${cap(nameOf(f))}</h1><p>${S.lang === 'ru' && x && x.name ? `${x.name.en}. ` : ''}${L(CATCH.here)}: ${esc(L(p.name))}</p>${picKey(f) ? `<div class="bigfish">${ART[picKey(f)]()}</div>` : ''}<h2 class="sec">${L(CATCH.check)}</h2>${f === 'catfish' ? `<p class="note danger">${WARN}<span>${L(CATCHLOOK[f])}</span></p>` : `<p>${x ? L(x.look) : CATCHLOOK[f] ? L(CATCHLOOK[f]) : L(picKey(f) ? CATCH.noLook : CATCH.noLookArt)}</p>`}
+    <h2 class="sec">${L(signs ? CATCH.match : CATCH.what)}</h2><div class="verdict v-${a.kind}"><b>${L(CATCH[a.kind])}</b><p>${esc(a.text)}</p></div>${signs ? `<p>${L(CATCH.differs)}</p>` : ''}${a.src}${keep ? healthNote(p) : ''}
+    ${keep && !crab && f !== 'squid' && a.kind !== 'keep' ? `<p>${T('measure')}</p>` : ''}${keep ? `<p>${L(D.methods[way].keep)}</p>` : ''}${own.length ? lawList(p, own) : ''}<div class="btns">${a.kind === 'bin' || crab ? '' : go}${stung}</div></main>${tabs('')}`;
+}
+const openCatch = (at) => { const cp = at || catchPlace(); open('catch', { cp, cAll: false, help: null, walk: null }); if (!cp) { S.pk = 'catchat'; draw(); } };

@@ -1,0 +1,250 @@
+// When each place is good within the next hours. Pure functions, no DOM, no network: see test/hours.test.js.
+// A score compares hours and places. It is not a percentage and must never be shown as a number.
+const HOURS = ((engine, tide, roads, near, bite) => {
+  const MIN = 60e3, HOUR = 60 * MIN, STEP = 30 * MIN;
+  // The chance is how well the hour and the place match what the fish needs (bite.js), moved by how common the fish is in that water.
+  // Catch reports are secondary (owner's rule): HOW orders equal scores and moves nothing, and no reports never stop a rating.
+  // With every factor right, a fish that is only sometimes there can still be good, a rare one worth a try.
+  const CHANCE = { common: 1, sometimes: 0.95, rare: 0.82 };
+  // Nothing is known about what the fish needs: neither good nor bad, so worth a try.
+  const NEUTRAL = { common: 0.84, sometimes: 0.83, rare: 0.82 };
+  const HOW = { here: 3, net: 2, water: 1, shore: 0 };
+  // Less movement than this in a day (metres) means that the tide decides nothing.
+  const DODGE = { gulf: 0.6, north: 0.6, yorke: 0.6, cape: 0.4, spencer: 0.4, pirie: 0.8, whyalla: 0.8, south: 0.3, robe: 0.3, macdonnell: 0.3, lincoln: 0.45, arno: 0.45, coffin: 0.35, thevenard: 0.5 };
+  // High water inside the Murray Mouth comes about this much after Victor Harbor.
+  const MOUTH_LAG = 75 * MIN;
+  // At Cowell after Wallaroo: the median over the same week of the bureau's table for Franklin Harbor, 13 minutes for highs and 21 for lows.
+  const COWELL_LAG = 15 * MIN;
+  // At Port Augusta after Port Pirie: the median over a week of the Bureau of Meteorology's table for Port Augusta, 1 to 7 January 2027.
+  const AUGUSTA_LAG = 15 * MIN;
+  // Borders of the fish score: poor below the first, good from the second. Set on the spread of the scores over a year at all places:
+  // about the lowest seventh of place-hours is poor (less than before, since a fish with no data is not poor) and about the best fifth is good. Ours, not measured by catches. See docs/fishing/factors/README.md.
+  const LEVEL = [0.8, 0.93];
+  // Hours that differ by less than this share score the same: no best time is named among them.
+  const EVEN = 0.03;
+  // A level that was shown stays until the score is this far over the border.
+  const HOLD = 0.03;
+
+  // Dates, sun and tide are the same for many places: worked out once.
+  const memo = (fn, key) => { const m = new Map(); return (...a) => { const k = key(...a); if (!m.has(k)) { if (m.size > 5000) m.clear(); m.set(k, fn(...a)); } return m.get(k); }; };
+  const dayOf = memo((t) => engine.localDate(t), (t) => t);
+  const sunOf = memo((d, la, lo) => engine.sun(d, la, lo), (d, la, lo) => `${d.y}-${d.m}-${d.d}|${la}|${lo}`);
+  const tenth = (x) => Math.round(x * 10) / 10;
+
+  const clamp = (x) => Math.max(0, Math.min(1, x));
+
+  function kind(p) {
+    if (p.water === 'reservoir') return 'reservoir';
+    if (p.water === 'coorong' || p.area === 'goolwa' && p.water === 'estuary') return 'murray_mouth';
+    if (p.water === 'estuary' || p.area === 'gulfn' && p.water === 'river') return 'small_estuary';
+    if (['river', 'lake', 'channel'].includes(p.water)) return 'fresh';
+    if (['jetty', 'rock', 'breakwater', 'wharf'].includes(p.shore)) return 'jetty_rock';
+    return p.water === 'gulf' || p.calm ? 'gulf_beach' : 'surf';
+  }
+
+  // Which tide gauge speaks for the place, and how late the water is there. null: no ocean tide.
+  function gauge(p) {
+    const k = kind(p);
+    if (k === 'murray_mouth') return p.stand[0] < -35.62 ? null : { zone: 'south', lag: MOUTH_LAG };
+    if (p.area === 'southeast' && !['fresh', 'small_estuary'].includes(k)) return { zone: p.stand[0] > -37.62 ? 'robe' : 'macdonnell', lag: 0 };
+    if (p.area === 'eyreG') return p.stand[0] > -33.86 ? { zone: 'spencer', lag: COWELL_LAG } : { zone: p.stand[0] > -34.3 ? 'arno' : 'lincoln', lag: 0 };
+    // The bay of Coffin Bay fills later than the open coast. At Port Kenny, deep inside Venus Bay, the tide is small and hours late: no gauge.
+    if (p.area === 'eyreS') return { zone: p.stand[0] > -34.66 && p.stand[1] > 135.42 ? 'coffin' : 'thevenard', lag: 0 };
+    if (p.area === 'eyreW') return p.id === 'eyPortKennyJetty' ? null : { zone: 'thevenard', lag: 0 };
+    if (p.area === 'northG' && k !== 'fresh') return { zone: 'north', lag: 0 };
+    // Above Point Lowly there is no gauge: the water comes with Port Pirie, at Port Augusta a little later.
+    if (p.area === 'northS' && k !== 'fresh') return p.region === 'whyalla' ? { zone: 'whyalla', lag: 0 } : { zone: 'pirie', lag: p.stand[0] > -32.6 ? AUGUSTA_LAG : 0 };
+    if (k === 'small_estuary') return p.area === 'gulfn' || p.area === 'adl' && !/WestLakes/.test(p.id) ? { zone: 'gulf', lag: 0 } : null; // West Lakes is filled through gates
+    if (k === 'fresh' || k === 'reservoir') return null;
+    if (p.area === 'yorkeW') return p.water === 'ocean' ? null : { zone: 'spencer', lag: 0 }; // no gauge near Corny Point
+    if (p.area === 'yorkeE') return { zone: 'yorke', lag: 0 };
+    if (p.area === 'yorkeS') return p.stand[1] > 137.6 ? { zone: 'yorke', lag: 0 } : null; // the foot of the peninsula has no gauge
+    if (p.water === 'gulf') return { zone: p.stand[0] < -35.45 ? 'cape' : 'gulf', lag: 0 };
+    return { zone: 'south', lag: 0 };
+  }
+
+  // Phases with half an hour of blending at each border, so that the score does not jump.
+  function lightAt(t, p) {
+    const day = dayOf(t), s = sunOf(day, tenth(p.stand[0]), tenth(p.stand[1]));
+    const edges = [[s.rise - HOUR, 'night_late', 'dawn'], [s.rise + 2 * HOUR, 'dawn', 'day'], [s.set - 2 * HOUR, 'day', 'dusk'], [s.set + HOUR, 'dusk', 'night_early']];
+    const local = localHour(t);
+    let phase = t < edges[0][0] ? 'night_late' : t < edges[1][0] ? 'dawn' : t < edges[2][0] ? 'day' : t < edges[3][0] ? 'dusk' : 'night_early';
+    if (phase === 'night_late' && local > 20) phase = 'night_early';
+    let share = { [phase]: 1 };
+    for (const [at, a, b] of edges) if (Math.abs(t - at) < HOUR / 2) { const part = (t - at) / HOUR + 0.5; share = { [a]: 1 - part, [b]: part }; }
+    return { share, phase };
+  }
+
+  const fmt = new Intl.DateTimeFormat('en-AU', { timeZone: 'Australia/Adelaide', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+  const localHour = memo((t) => {
+    const p = {};
+    for (const { type, value } of fmt.formatToParts(t)) p[type] = +value;
+    return p.hour + p.minute / 60;
+  }, (t) => t);
+
+  // The tide phase at t: rising, high, falling, low, or null when it hardly moves.
+  const tideAt = memo((g, t) => {
+    if (!g) return null;
+    const at = t - g.lag;
+    if (tide.range(g.zone, at - 12 * HOUR, at + 12 * HOUR) < DODGE[g.zone]) return null;
+    const list = tide.tides(g.zone, at - 20 * HOUR, at + 20 * HOUR);
+    const near = list.find((x) => Math.abs(x.t - at) <= HOUR);
+    if (near) return near.type;
+    const next = list.find((x) => x.t > at);
+    return next ? (next.type === 'high' ? 'rising' : 'falling') : null;
+  }, (g, t) => (g ? `${g.zone}|${g.lag}|${t}` : ''));
+
+  // How much the water moves that day, 0 to 1, against what is usual for this shore: metres at the tenth and at the ninth day of ten.
+  const MOVES = { gulf: [0.93, 2.08], north: [0.99, 2.35], pirie: [1.27, 2.85], whyalla: [1.22, 2.69], yorke: [0.95, 2.1], spencer: [0.67, 1.5], cape: [0.61, 1.23], south: [0.48, 1.11], robe: [0.49, 1.2], macdonnell: [0.46, 1.12], lincoln: [0.67, 1.44], arno: [0.72, 1.57], coffin: [0.5, 1.13], thevenard: [0.75, 1.74] };
+  const moveAt = memo((g, t) => (g ? clamp((tide.range(g.zone, t - g.lag - 12 * HOUR, t - g.lag + 12 * HOUR) - MOVES[g.zone][0]) / (MOVES[g.zone][1] - MOVES[g.zone][0])) : null), (g, t) => (g ? `${g.zone}|${g.lag}|${t}` : ''));
+
+  // The needs of a fish in this water. No numbers for this very water: those of the nearest kind, then the older table of hours,
+  // then any other water, the nearer ones first.
+  const LIKE = { surf: ['surf', 'gulf_beach'], gulf_beach: ['gulf_beach', 'surf'], jetty_rock: ['jetty_rock', 'gulf_beach'], murray_mouth: ['murray_mouth', 'small_estuary'], small_estuary: ['small_estuary', 'murray_mouth', 'gulf_beach', 'fresh'], fresh: ['fresh', 'murray_mouth', 'small_estuary'], reservoir: ['reservoir', 'fresh'] };
+  const NEXT = { surf: ['jetty_rock', 'small_estuary', 'murray_mouth', 'fresh'], gulf_beach: ['jetty_rock', 'small_estuary', 'murray_mouth', 'fresh'], jetty_rock: ['surf', 'small_estuary', 'murray_mouth', 'fresh'], murray_mouth: ['fresh', 'gulf_beach', 'jetty_rock', 'surf'], small_estuary: ['jetty_rock', 'surf'], fresh: ['gulf_beach', 'jetty_rock', 'surf'], reservoir: ['murray_mouth', 'small_estuary', 'gulf_beach', 'jetty_rock', 'surf'] };
+  function needsOf(needs, bites, f, k) {
+    const read = (x) => needs && needs[f] && needs[f][x];
+    const old = (x) => { const b = (bites[f] || {})[x]; return b ? [{ k: 'light', w: b.unlit || b.light, lit: b.light, sure: b.sure, c: 'main' }, ...(b.tide ? [{ k: 'tide', w: b.tide, sure: b.tide_sure || b.sure, c: 'main' }] : [])] : null; };
+    const first = (list, get) => list.map(get).find(Boolean);
+    return first(LIKE[k], read) || old(k) || first(NEXT[k], read) || first([...LIKE[k], ...NEXT[k]], old) || [];
+  }
+
+  // Everything known about one half hour at one place, by the keys of bite.js. Not known: null, and it changes nothing.
+  function conditions(p, t, h, before) {
+    const k = kind(p), g = gauge(p), day = dayOf(t), sea = ['surf', 'gulf_beach', 'jetty_rock'].includes(k), { share, phase } = lightAt(t, p), n = Number.isFinite;
+    const past = before ? before(t) : null;
+    return {
+      light: share, phase, dark: phase.startsWith('night'), tide: tideAt(g, t), tide_range: moveAt(g, t), month: day.m, bottom: p.ground || null, moon: bite.moon(t),
+      wind: h && n(h.wind) ? h.wind : null, wind_dir: h && sea ? bite.side(p.facing, h.dir) : null, wave: h && sea && n(h.wave) ? h.wave : null, cloud: h && n(h.cloud) ? h.cloud : null,
+      // Nobody measures how clear the water is, and a guess from the wind would let wind move the chance: not known.
+      clarity: null,
+      rain: past && n(past.rain) ? (past.rain >= 10 ? 'after_rain' : past.rain < 2 ? 'dry' : null) : null,
+      pressure: h && past ? bite.pressure(h.pressure, past.pressure) : null,
+    };
+  }
+
+  function shut(r, day) {
+    const c = r.closed;
+    if (!c) return false;
+    if (c.never || c.open === false) return true;
+    if (c.months) return c.months.includes(day.m);
+    const iso = `${day.y}-${String(day.m).padStart(2, '0')}-${String(day.d).padStart(2, '0')}`;
+    return iso <= c.until;
+  }
+
+  // Reservoir reserves are shut at night: 7:30 to 17:00, in daylight saving to 20:00. Daylight saving is read from the clock, not from the month.
+  const summerTime = (t) => (localHour(t) - (t / HOUR) % 24 + 48) % 24 > 10;
+  function openAt(p, t) {
+    if (p.water !== 'reservoir') return true;
+    const h = localHour(t);
+    return h >= 7.5 && h < (summerTime(t) ? 19.5 : 16.5);
+  }
+
+  // Flats that lie dry at low tide: nothing to cast into while the water is below its middle level. On a day when the tide hardly moves it stays wet.
+  function dryAt(p, t) {
+    const g = p.high ? gauge(p) : null;
+    return !!g && tideAt(g, t) !== null && tide.level(g.zone, t - g.lag) < tide.GAUGES[g.zone].msl;
+  }
+
+  // A second and third fish make a place a little better, never as good as one strong fish. Best first.
+  const together = (fish) => (fish.length ? clamp(fish[0].s + 0.05 * (fish[1] ? fish[1].s : 0) + 0.03 * (fish[2] ? fish[2].s : 0)) : 0);
+
+  // Every fish at every half hour. weather(t) gives { wind, gust, dir, code, wave, cloud, pressure } or null, before(t) what the last days did to the water.
+  function curve(p, table, from, to, weather, before) {
+    const { needs, bites } = table.bites ? table : { bites: table }, k = kind(p), rows = [];
+    for (let t = Math.ceil(from / STEP) * STEP; t <= to; t += STEP) {
+      const day = dayOf(t), h = weather ? weather(t) : null, c = conditions(p, t, h, before), fish = [];
+      if (openAt(p, t) && !dryAt(p, t)) for (const r of p.fish) {
+        if (r.unwanted || shut(r, day) || (r.months && !r.months.includes(day.m))) continue;
+        const list = needsOf(needs, bites, r.f, k).filter((n) => !n.day || c.phase === 'day').map((n) => (n.lit && p.lit ? { ...n, w: n.lit } : n)), m = bite.match(list, c);
+        // A fish nobody wrote about is a little worse outside of its best months, and still worth a try.
+        const season = list.some((n) => n.k === 'month') || !r.peak || r.peak.includes(day.m) ? 1 : 0.9;
+        // Wind and storms are no part of the chance: they make it hard or dangerous for the person, and are said as a warning beside it.
+        fish.push({ f: r.f, s: m.s === null ? NEUTRAL[r.chance] * (season < 1 ? 0.98 : 1) : CHANCE[r.chance] * m.s * season, how: r.how, known: m.known, plus: m.plus, minus: m.minus, against: m.against });
+      }
+      fish.sort((a, b) => b.s - a.s || HOW[b.how] - HOW[a.how]);
+      rows.push({ t, s: together(fish), fish, tide: c.tide, phase: c.phase, weather: h });
+    }
+    return rows;
+  }
+
+  function span(rows, a, b, s) {
+    const part = rows.slice(a, b + 1), sum = {};
+    part.forEach((r) => r.fish.forEach((x) => { sum[x.f] = (sum[x.f] || 0) + x.s / part.length; }));
+    const mid = part[Math.floor(part.length / 2)];
+    const fish = Object.entries(sum).map(([f, v]) => ({ ...(mid.fish.find((x) => x.f === f) || {}), f, s: v })).sort((x, y) => y.s - x.s);
+    return { from: part[0].t, to: part[part.length - 1].t, s, fish, tide: mid.tide, phase: mid.phase };
+  }
+  const even = (top, low) => top > 0 && (top - low) / top < EVEN;
+
+  // Windows of about two hours or longer around each top of the curve, best first. None holds an hour without any fish: shut gates, a ban.
+  // All hours with a fish score the same: one window with all of them, marked `even`.
+  function windows(rows) {
+    const a0 = rows.findIndex((r) => r.s > 0), b0 = rows.length - 1 - [...rows].reverse().findIndex((r) => r.s > 0), live = a0 < 0 ? [] : rows.slice(a0, b0 + 1).map((r) => r.s);
+    if (live.length >= 5 && even(Math.max(...live), Math.min(...live))) return [{ ...span(rows, a0, b0, live.reduce((x, y) => x + y, 0) / live.length), even: true }];
+    const out = [], used = new Set();
+    const two = rows.map((_, i) => (i + 4 < rows.length && rows.slice(i, i + 5).every((r) => r.s > 0) ? rows.slice(i, i + 5).reduce((a, r) => a + r.s, 0) / 5 : -1));
+    for (;;) {
+      let i = -1;
+      two.forEach((v, k) => { if (v > 0 && ![0, 1, 2, 3, 4].some((d) => used.has(k + d)) && (i < 0 || v > two[i] + 1e-9)) i = k; });
+      if (i < 0 || out.length > 5) break;
+      let a = i, b = i + 4;
+      const good = (r) => r && r.s >= two[i] * 0.94;
+      while (b - a < 6 && good(rows[b + 1]) && !used.has(b + 1)) b += 1;
+      while (b - a < 6 && good(rows[a - 1]) && !used.has(a - 1)) a -= 1;
+      for (let k = a; k <= b; k += 1) used.add(k);
+      out.push(span(rows, a, b, two[i]));
+    }
+    return out.sort((x, y) => y.s - x.s);
+  }
+
+  // Rocks after dark are never the first advice: waves are not seen coming.
+  const darkRock = (w, p) => ['rock', 'breakwater'].includes(p.shore) && w.phase.startsWith('night');
+
+  // 1 poor, 2 worth a try, 3 good. The score alone decides: how the hour and the place fit the fish, and how common it is in that water.
+  // Never good with a single main condition known, while one of the main ones stands against it, or in a wrong season or hour. `was`: the level shown before for the same hours, if any.
+  function level(w, was) {
+    // Rounded, or 0.9 worked out in two ways gives two levels.
+    const s = Math.round(w.s * 1000) / 1000, over = (i) => s >= LEVEL[i] + (was ? (was > i + 1 ? -HOLD : HOLD) : 0), n = over(1) ? 3 : over(0) ? 2 : 1;
+    const x = w.fish[0] || {};
+    return n === 3 && !((x.known ?? 9) > 1 && !(x.against || []).length) ? 2 : n;
+  }
+
+  let base = null;
+  // Minutes from point `i` of the grid to a place, null when it is too far to be kept: see tools/roads.js.
+  const two = (s, k, n = 2) => parseInt(s.slice(k, k + n), 36);
+  function known(id, i) {
+    const s = roads.from[id];
+    for (let k = 0; k < s.length;) { const a = two(s, k, 3), n = two(s, k + 3); if (i < a) return null; if (i < a + n) return two(s, k + 5 + 2 * (i - a)); k += 5 + 2 * n; }
+    return null;
+  }
+  // Too far: through the town that makes the shortest way.
+  function through(id, i) { let best = Infinity; roads.to[id].forEach((m, t) => { best = Math.min(best, m + two(roads.via[i], 2 * t)); }); return best; }
+  // The towns and the grid points around a position, the near ones count more. A point whose road times differ from those of
+  // the nearest by far more than the way between the two is on the other side of the water: left out.
+  function around(at) {
+    const key = `${at.lat},${at.lon}`;
+    if (base && base.key === key) return base.list;
+    const all = base ? base.all : [...roads.towns.map((t, i) => ({ ...t, min: (id) => roads.to[id][i], known: () => true })), ...roads.grid.map(([lat, lon], i) => ({ lat, lon, min: (id) => known(id, i) ?? through(id, i), known: (id) => known(id, i) !== null }))];
+    const ids = Object.keys(roads.to), l = all.map((g) => ({ g, d: engine.kmBetween(at, g) })).sort((a, b) => a.d - b.d).slice(0, 4);
+    // Which bank? The point that is slow to reach the place nearest to the person is on the other one.
+    const q = near().filter((p) => roads.to[p.id]).map((p) => ({ id: p.id, at: { lat: p.stand[0], lon: p.stand[1] } })).map((p) => ({ ...p, d: engine.kmBetween(at, p.at) })).reduce((a, b) => (b.d < a.d ? b : a));
+    const late = ({ g, d }) => d + (q.d < 8 ? Math.max(0, g.min(q.id) - engine.kmBetween(g, q.at) * 1.35 - 15) : 0);
+    if (l[0].d >= 0.3) l.sort((a, b) => late(a) - late(b));
+    const first = l[0].g;
+    const list = l[0].d < 0.3 ? [l[0]] : l.filter(({ g, d }, i) => !i || (d < 16 && Math.max(0, ...ids.filter((id) => g.known(id) && first.known(id)).map((id) => Math.abs(g.min(id) - first.min(id)))) < engine.kmBetween(g, first) * 1.35 + 12));
+    base = { key, all, list: list.map(({ g, d }) => ({ g, w: 1 / (d + 0.5) ** 2 })) };
+    return base.list;
+  }
+  // Minutes to a place, the walk included. On held-out points: half within 3 minutes of the real route, nine of ten within 8. The dune side of the Coorong can come out wrong.
+  function travel(p, at) {
+    const line = Math.min(...[p.car || p.stand, p.stand].map(([lat, lon]) => engine.kmBetween(at, { lat, lon }))) * 1.35, walk = p.walk_m / 70;
+    if (!roads.to[p.id]) return Math.round(line + walk);
+    const l = around(at), road = l.reduce((s, x) => s + x.w * x.g.min(p.id), 0) / l.reduce((s, x) => s + x.w, 0);
+    // Outside the net of measured roads the way to its edge comes on top.
+    const edge = Math.min(...l.map((x) => engine.kmBetween(at, x.g))), extra = edge > 20 ? edge * 0.8 : 0;
+    return Math.round((line < 1 || (line < 4 && road < 25) ? line : road + extra) + walk);
+  }
+  return { localHour, CHANCE, kind, gauge, tideAt, conditions, needsOf, curve, together, windows, even, darkRock, level, travel, localHour, STEP };
+})(typeof module !== 'undefined' ? require('./engine.js') : { localDate, sun, kmBetween }, typeof module !== 'undefined' ? require('./tide.js') : TIDE, typeof module !== 'undefined' ? require('./roads.js') : ROADS, () => (typeof module !== 'undefined' ? require('./places.js') : NEAR).places, typeof module !== 'undefined' ? require('./bite.js') : BITE);
+if (typeof module !== 'undefined') module.exports = HOURS;
