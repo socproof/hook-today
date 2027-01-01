@@ -1,0 +1,3 @@
+// `number` goes up by one with every published version, see tools/pack.js. The Android part reads it too.
+const VERSION = { number: 28, name: '0.30' };
+if (typeof module !== 'undefined') module.exports = VERSION;

@@ -1,0 +1,233 @@
+// The tackle card: what to tie, put on and do for one fish in one kind of water. Data: cards.js, made by tools/cards.js.
+// One way at a time: the chosen one decides the pictures, the things to buy and every text about bait.
+const TACKLE = {
+  head: { en: 'What to tie and how', ru: 'Что привязать и как ловить' }, way: { en: 'Way of fishing', ru: 'Способ ловли' }, noSinker: { en: 'No sinker', ru: 'Без грузила' }, inBerley: { en: 'With berley', ru: 'С прикормкой' },
+  tie: { en: 'Tie', ru: 'Привяжи' }, onBait: { en: 'On the hook', ru: 'На крючок' }, onLure: { en: 'Which lure', ru: 'Какую приманку' }, where: { en: 'Where', ru: 'Где' }, when: { en: 'Anglers usually prefer', ru: 'Рыбаки чаще выбирают' }, full: { en: 'The rig, the bait and when it bites', ru: 'Снасть, наживка и когда клюёт' }, how: { en: 'How', ru: 'Как' }, take: { en: 'Take with you', ru: 'Возьми с собой' },
+  noBites: { en: 'No bites? Change this, in this order', ru: 'Не клюёт? Меняй по порядку' }, noBitesShort: { en: 'No bites', ru: 'Не клюёт' },
+  here: { en: 'Here, at this place', ru: 'Здесь, на этом месте' },
+  only: { en: 'The pictures below show only the rod and the knot. Tie and bait as on the card above.', ru: 'Картинки ниже показывают только удочку и узел. Снасть и наживку бери по карточке выше.' },
+  build: { en: 'This is the whole rig. Take the parts in this order, from number 1 down. A part with a hole goes onto the line before you tie on the next one. Split shot is squeezed on last. Hooks and swivels are tied with the same knot: it comes next.', ru: 'Это вся снасть. Бери части по порядку, начиная с номера 1. Всё, что с дыркой, надень на леску раньше, чем привяжешь следующую часть. Дробинки зажми в самом конце. Крючки и вертлюжки привязывают одним и тем же узлом: он дальше.' },
+  orBait: { en: 'Or', ru: 'Или' },
+  general: {
+    bait: [{ en: 'Look at the bait every 10 minutes. Eaten or washed out? Put on fresh.', ru: 'Смотри на наживку каждые 10 минут. Съели или размокла? Надень свежую.' }, { en: 'Still nothing? Move 20 metres along and cast again.', ru: 'Всё равно пусто? Перейди метров на 20 и закинь снова.' }],
+    lure: [{ en: 'Wind slower, and let the lure sink longer before you start.', ru: 'Крути медленнее и дай приманке дольше тонуть, прежде чем начать.' }, { en: 'No bite in 3 or 4 casts? Walk 10 metres on.', ru: 'За 3-4 заброса никто не взял? Перейди метров на 10.' }],
+  },
+  open: { en: 'What to tie and how', ru: 'Что привязать и как ловить' },
+  choose: { en: 'Choose a place', ru: 'Выбери место' }, noMethod: { en: 'We have no method yet for', ru: 'Способа ловли пока нет для' },
+  boughtSquid: { en: 'Squid from a tackle shop (squid may not be caught here now)', ru: 'Кальмар из рыболовного магазина (ловить кальмара здесь сейчас нельзя)' },
+  coorong: { en: 'By law this place is Coorong water, so the Coorong rule counts: 46 to 82 cm up to 10 a day, longer than 82 cm up to 2. Smaller than 46 cm: let it go.', ru: 'По закону это место относится к Куронгу (Coorong), значит действует правило Куронга: от 46 до 82 см до 10 штук в день, длиннее 82 см до 2. Меньше 46 см: отпусти.' },
+  sea: { en: 'The sea rule counts here: from 82 cm, up to 2 a day. Smaller: let it go. The 46 cm rule is for the Coorong only.', ru: 'Здесь действует морское правило: от 82 см, до 2 штук в день. Меньше: отпусти. Правило «от 46 см» только для Куронга.' },
+};
+// No card for this fish in this water and no way of fishing in data.js: the card of the nearest kind of water. Nets only where nets are allowed.
+const NEAREST = { surf: ['gulf_beach', 'jetty_rock'], gulf_beach: ['surf', 'jetty_rock'], jetty_rock: ['gulf_beach', 'surf'], murray_mouth: ['small_estuary', 'fresh', 'gulf_beach', 'surf', 'jetty_rock'], small_estuary: ['murray_mouth', 'gulf_beach', 'jetty_rock', 'fresh'], fresh: ['reservoir', 'murray_mouth', 'small_estuary'], reservoir: ['fresh'] };
+// Cards of the estuaries speak of one small river: its mouth, bends and footbridge. In the Port River and West Lakes those words are wrong,
+// and by West Lakes bridges fishing is banned. A flat city beach has no rocky points.
+const PORT = {
+  lake: { en: 'From the bank at this place. Keep 20 m or more away from any bridge and 6 m from private land: closer is banned here.', ru: 'С берега на этом месте. От любого моста отойди не меньше чем на 20 м, от частной земли на 6 м: ближе ловить запрещено.' },
+  port: { en: 'From this place, where the water is deeper.', ru: 'С этого места, туда, где глубже.' }, float: { en: 'Float: bait under a float', ru: 'Поплавок: наживка под поплавком' }, worm: { en: 'On the bottom: worm', ru: 'Донка: червь' },
+};
+// A drop net hangs from a jetty in the gulf waters. From a beach people rake crabs at low tide, and the app has no steps for that.
+const netFits = (p) => p.water === 'gulf' && ['jetty', 'wharf'].includes(p.shore);
+// A crab at a place without such a jetty: kept trips of older versions may still ask for one.
+const noNet = (p, f) => ['blue_crab', 'sand_crab'].includes(f) && !netFits(p);
+const NO_NET = { en: 'The app has no way to catch this crab here: a drop net needs a jetty. Take another place or another fish.', ru: 'Здесь приложение не подскажет, как поймать этого краба: для сетки нужен причал. Возьми другое место или другую рыбу.' };
+// Cards for jetties and rocks, read where there is no jetty: the same advice without piles and boards.
+const OFF_JETTY = [[/jetty piles and rocks?/g, 'rock'], [/сваям и камням/g, 'камням'], [/for the piles/g, 'for cover'], [/рвётся к сваям/g, 'рвётся в укрытие'], [/on the piles/g, 'on the rocks'], [/о сваи/g, 'о камни'], [/on a crowded jetty you/g, 'you'], [/на людном причале рыбу/g, 'рыбу'],
+  [/ Bait is easier than lures when the jetty is crowded\./g, ''], [/ Когда на причале тесно, с наживкой проще, чем с приманкой\./g, ''], [/^Jetties and rock ledges/g, 'Rock ledges'], [/^Причалы и каменные уступы/g, 'Каменные уступы'], [/^Jetties and breakwaters/g, 'Breakwaters'], [/^Причалы и волнорезы/g, 'Волнорезы'],
+  [/^Jetties and rock/g, 'Rock'], [/^Причалы и каменные/g, 'Каменные'], [/^Jetties and r/g, 'R'], [/^Причалы и камни/g, 'Камни'], [/Beside jetties and rocks/g, 'Beside rocks'], [/У причалов и камней/g, 'У камней'], [/rock walls and jetties/g, 'rock walls'], [/каменные стены и причалы/g, 'каменные стены'], [/ Fresh ink stains on the jetty[^.]*\./g, ''], [/ Свежие чернильные пятна[^.]*\./g, '']];
+const offJetty = (x) => { if (!x) return x; const y = { en: x.en, ru: x.ru }; for (const [a, b] of OFF_JETTY) { y.en = y.en.replace(a, b); y.ru = y.ru.replace(a, b); } return /jett|\bpiles\b/i.test(y.en) ? undefined : y; };
+const offAll = (l) => l && l.map(offJetty).filter(Boolean);
+// The words of the crab plan were written at Port Noarlunga: half of that jetty is a protected zone. At other jetties they would invent a ban.
+const NET_AT = {
+  stand: { en: 'On the jetty, past the waves. Lower the net right beside the jetty.', ru: 'На причале, за линией волн. Опускай сетку у самого причала.' },
+  choose: { en: 'Foam, a strange colour or dead animals in the water? Go home. Choose a place at the rail away from other people\'s lines, with pale sand below, not weed, and nobody swimming or diving. A sign bans nets? Do not use one.', ru: 'Пена, странный цвет воды или мёртвые животные? Уезжай. Выбери место у перил подальше от чужих лесок, где внизу светлый песок, а не трава, и никто не плавает и не ныряет. Табличка запрещает сетки? Не опускай.' },
+  after: { en: 'Check the bait and lower the net again. Nothing after three or four times? Move along the jetty.', ru: 'Проверь наживку и опусти сетку снова. Три-четыре раза пусто? Перейди по причалу дальше.' },
+  why: { en: 'No rod needed: the crab walks into the net after the bait.', ru: 'Удочка не нужна: краб сам приходит в сетку за наживкой.' },
+};
+const netAt = (m, p) => (p && p.id === 'noarlunga' ? m : { ...m, ...NET_AT, why: p && /^yorke/.test(p.area) ? NET_AT.why : m.why, castSrc: m.castSrc.filter((x) => x !== 'zoning') });
+const HALF_JETTY = { en: /, but stay in its first half/, ru: /, но оставайся в первой его половине/ }, noHalf = (x) => ({ ...x, en: x.en.replace(HALF_JETTY.en, ''), ru: x.ru.replace(HALF_JETTY.ru, '') });
+const localCards = new Map();
+function localCard(p, key, c) {
+  // The same card serves jetties and rocks: words about the jetty itself are for jetties.
+  if (c && p.id !== 'noarlunga' && (/crab:/.test(key) || /:jetty_rock$/.test(key) && !['jetty', 'wharf'].includes(p.shore))) {
+    const id = `${key}|${p.shore}`, crab = /crab:/.test(key), mend = (l) => l && (crab ? l.map(noHalf) : offAll(l));
+    if (!localCards.has(id)) localCards.set(id, { ...c, no: mend(c.no), ways: c.ways.map((w) => (crab ? { ...w, no: mend(w.no) } : { ...w, no: mend(w.no), tie: offAll(w.tie), where: offJetty(w.where), how: offJetty(w.how) })) });
+    return localCards.get(id);
+  }
+  const lake = p.id.startsWith('adlWestLakes'), port = p.region === 'adlPort' && HOURS.kind(p) === 'small_estuary', city = p.region === 'adlSea' && HOURS.kind(p) === 'gulf_beach';
+  if (!c || !(port || city)) return c;
+  const id = `${key}|${lake ? 'lake' : p.region}`;
+  if (!localCards.has(id)) {
+    const river = /river|mouth|bridge|upstream/i, rocks = / Without gutters, try rocky points[^.]*\.|; rocky points beside a beach[^.]*/, rocksRu = / Если канав нет, пробуй каменистые мысы[^.]*\.|; каменистые мысы у пляжа[^.]*/;
+    const lines = (l) => l && l.filter((x) => !river.test(x.en) && !(lake && /tid(e|al)/i.test(x.en)));
+    localCards.set(id, city ? { ...c, ways: c.ways.filter((w) => !/rocky point/.test(w.title.en)).map((w) => (w.where ? { ...w, where: { en: w.where.en.replace(rocks, ''), ru: w.where.ru.replace(rocksRu, '') } } : w)) }
+      : { ...c, no: lines(c.no), safety: lines(c.safety), ways: c.ways.map((w) => ({ ...w, no: lines(w.no), title: /near bridges/.test(w.title.en) ? PORT.float : /lower river/.test(w.title.en) ? PORT.worm : w.title, where: w.where && (lake || river.test(w.where.en)) ? PORT[lake ? 'lake' : 'port'] : w.where, when: lake && w.when && /tide|tidal/i.test(w.when.en) ? undefined : w.when })) });
+  }
+  return localCards.get(id);
+}
+function cardFor(p, f) {
+  if (!p) return null;
+  const k = HOURS.kind(p), own = localCard(p, `${f}:${k}`, CARDS.cards[`${f}:${k}`]);
+  // The card for jetties and rocks is a drop net: nobody lowers one from rocks.
+  if (own && !netFits(p) && own.ways.every((w) => w.items.includes('crabnet'))) return null;
+  if (own || waysOf(f).some((m) => !(D.methods[m].net && !netFits(p)))) return own || null;
+  const net = (c) => c.ways.some((w) => w.items.includes('crabnet'));
+  return NEAREST[k].map((x) => localCard(p, `${f}:${x}`, CARDS.cards[`${f}:${x}`])).find((c) => c && !(net(c) && !netFits(p))) || null;
+}
+const wayKey = (p, f) => `${f}:${HOURS.kind(p)}`;
+// What can be eaten, or is at home anyway, says nothing about the tackle a person owns.
+const lasting = (w) => w.items.filter((i) => D.items[i].kind !== 'food' && !SPENT.includes(i));
+const SPENT = ['pliers', 'ice', 'home', 'torch', 'net', 'berley', 'worm', 'prawn', 'cockle', 'gents', 'pilchard', 'strip', 'seaworm', 'shrimp', 'crabbait'];
+// The way the person chose; else the first one they already own all the tackle for; else the first of the card.
+const wayIndex = (p, f) => { const { ways } = cardFor(p, f), key = wayKey(p, f), own = Number.isInteger(S.ways[key]) ? S.ways[key] : S.held[key]; return Number.isInteger(own) ? Math.max(0, Math.min(own, ways.length - 1)) : Math.max(0, ways.findIndex((w) => lasting(w).length && lasting(w).every((i) => S.got[i]))); };
+// Ticks made inside a plan, or its first step, keep the way that is open: the list must not change under the hand.
+const holdWay = (p, f) => { if (!p || !cardFor(p, f)) return; const k = wayKey(p, f); if (!Number.isInteger(S.ways[k]) && !Number.isInteger(S.held[k])) { S.held[k] = wayIndex(p, f); store.set('held', S.held); } };
+// From Outer Harbor to Lady Bay a big hook is banned by day: there the card names, draws and buys the size that is allowed at any hour.
+const smaller = (w) => ({ ...w, items: [...new Set(w.items.map((i) => (/^hook[68]0$/.test(i) ? 'hook6law' : i)))], tie: w.tie.map((x) => ({ en: x.en.replace(/8\/0/g, '5/0 or 6/0'), ru: x.ru.replace(/8\/0/g, '5/0 или 6/0') })), rig: w.rig && { ...w.rig, hook: w.rig.hook === '8/0' ? '5/0-6/0' : w.rig.hook } });
+const wayOn = (p, f) => { const w = cardFor(p, f).ways[wayIndex(p, f)]; return bigHooks(w) && lawLike(p, 'From 5 am') ? smaller(w) : w; };
+// Every way of the card by its short name: said in the lists, chosen on the place itself, not only deep inside the plan.
+const METHOD_WAY = { lure: { en: 'Spinning', ru: 'Спиннинг' }, float: { en: 'Float', ru: 'Поплавок' }, crab: { en: 'Drop net', ru: 'Сетка' }, bottom: { en: 'Bottom', ru: 'Донка' } };
+const wayShort = (w) => L(/no sinker/.test(w.title.en) ? TACKLE.noSinker : /berley trail/.test(w.title.en) ? TACKLE.inBerley : { en: w.title.en.split(':')[0].replace('On the bottom', 'Bottom'), ru: w.title.ru.split(':')[0] });
+const manyWays = (p, f) => { const c = cardFor(p, f); return c && c.ways.length > 1 ? c.ways : null; };
+const waysLine = (p, f) => { const l = manyWays(p, f); const c = cardFor(p, f), m = !c && wayFor(p, f); return l ? cap(l.map((w) => wayShort(w).toLowerCase()).join(', ')) : c ? L(c.ways[0].title).split(':')[0] : m ? L(METHOD_WAY[['lure', 'slug', 'squid'].includes(m) ? 'lure' : m === 'float' || m === 'crab' ? m : 'bottom']) : ''; };
+const waysPick = (p, f) => { const l = manyWays(p, f); return l ? `<div class="waypick" role="group" aria-label="${L(TACKLE.way)}"><b>${L(TACKLE.way)}</b><div class="chips">${l.map((w, i) => `<button data-way="${wayKey(p, f)}=${i}" aria-pressed="${i === wayIndex(p, f)}">${esc(wayShort(w))}</button>`).join('')}</div><p role="status">${esc(L(wayOn(p, f).title))}</p></div>` : ''; };
+// What to change without bites: the list of the chosen way, the card's own list where a card has one way.
+const noList = (p, f) => wayOn(p, f).no || cardFor(p, f).no;
+const onText = (p, x) => (p.gulf && shutAt(D, 'squid', spotOf(p.id), today()) && /^Fresh squid/.test(x.en) ? TACKLE.boughtSquid : x);
+const COMMON = ['rod', 'surfrod', 'pliers', 'ice', 'home', 'torch', 'swivel'];
+// Is this way of the card close to this method? Same length of rod and at least one thing to tie or put on.
+function fits(w, m) {
+  const x = D.methods[m], main = x.items.filter((i) => !COMMON.includes(i));
+  return !!x.net || (x.items.includes('surfrod') === w.items.includes('surfrod') && main.some((i) => w.items.includes(i)));
+}
+const pictured = (w, m) => w.tiePic === m || w.baitPic === m;
+function wayFor(p, f) {
+  if (!cardFor(p, f)) return wayOf(f);
+  const w = wayOn(p, f);
+  return waysOf(f).find((m) => pictured(w, m)) || waysOf(f).find((m) => fits(w, m)) || wayOf(f);
+}
+// The card of an open plan, and whether the pictures of its rig show what the chosen way says.
+const planCard = (o) => cardFor(placeOf(o.spot), o.f);
+const fullPlan = (o) => !planCard(o) || !!D.methods[o.method].net || wayOn(placeOf(o.spot), o.f).tiePic === o.method;
+// With a card, a picture or a text of the method stays only where it says the same as the chosen way.
+function methodOf(o) {
+  const m = D.methods[o.method];
+  if (m.net) return netAt(m, placeOf(o.spot));
+  if (!planCard(o)) return m;
+  const w = wayOn(placeOf(o.spot), o.f), tied = w.tiePic === o.method, baited = w.baitPic === o.method, surf = w.items.includes('surfrod');
+  const float = w.tiePic === 'float' || w.title.en.startsWith('Float');
+  // A lure is worth little five metres out: it goes over the shoulder. Bait on a jetty or a river bank is lobbed underarm.
+  const lure = w.kind === 'lure', short = { jetty: 'lob', river: 'lob', causeway: 'lob' };
+  const throwing = lure ? 'cast' : m.items.includes('surfrod') === surf ? m.throw : D.methods[surf ? 'surf' : 'bottom'].throw;
+  return { ...m, rig: m.rig.filter((x) => (x.art.startsWith('bait') ? baited : tied && !w.rig)), bite: float ? D.methods.float.bite : tied || baited ? m.bite : [], walk: false, stand: undefined, throw: throwing, throwAt: lure || surf ? undefined : short, card: w };
+}
+const itemNames = (ids) => ids.map((i) => L(D.items[i].name)).join('; ');
+// Worms name frozen prawns as the second choice. Where the prawns are on the list anyway, they are not said twice.
+const itemName = (i, list) => (i === 'seaworm' && list.includes('prawn') ? L(D.items[i].name).split(/\. (?:None there|Нет)\?/)[0] : L(D.items[i].name));
+const missing = (w) => w.items.filter((i) => !S.got[i]);
+// The same list for the place card, the comparison and the reminder. Things from home are not asked for here.
+const inDark = (p, w) => { const s = w && sun(localDate(w.from), ...p.stand); return !w || w.to > s.set || w.from < s.rise + HOUR; };
+const extras = (m) => needOf(m).filter((i) => !S.got[i] && !['ice', 'crabice', 'home', 'crabhome', 'torch'].includes(i) && !Object.values(GEAR).some((g) => g.items.includes(i)));
+const needed = (p, f, m, w) => (cardFor(p, f) ? missing(wayOn(p, f)).filter((i) => i !== 'torch' || inDark(p, w)) : m ? [...lacking(m), ...extras(m)] : []);
+const missingText = (p, f, m, w) => (cardFor(p, f) ? needed(p, f, m, w).map((i, _, l) => itemName(i, wayOn(p, f).items)).map((s, i) => (i ? s[0].toLowerCase() + s.slice(1) : s)).join('; ') : [gearText(lacking(m), m), ...extras(m).map((i) => { const s = itemName(i, needOf(m)); return lacking(m).length || i !== extras(m)[0] ? s[0].toLowerCase() + s.slice(1) : s; })].filter(Boolean).join('; '));
+const baitText = (p, f, m) => (cardFor(p, f) ? L(wayOn(p, f).title) : L(BAIT[m]));
+const bulletsOf = (list) => `<ul>${list.map((x) => `<li>${esc(L(x))}</li>`).join('')}</ul>`;
+const dangerNote = (d) => (d ? `<p class="note danger" role="status">${WARN}<span>${T({ thunder: 'dangerThunder', severe: 'dangerSevere', swell: 'dangerSwell' }[d] || 'dangerStrong')}</span></p>` : '');
+
+// ---- The law, in one place of a screen: only the fish named, with the numbers of this water.
+const LAW_FISH = [[/^(Black bream|Bream )/, ['bream']], [/^Mulloway/, ['mulloway']], [/^Snapper/, ['snapper']], [/^Squid and garfish/, ['squid', 'garfish']], [/^King George/, ['kgw']], [/^Golden perch/, ['perch']], [/^Crab nets/, ['blue_crab', 'sand_crab']], [/^In the reservoir/, ['perch', 'rainbow_trout', 'silver_perch']], [/^Murray cod/, ['cod']], [/^Freshwater catfish/, ['catfish']], [/^Silver perch/, ['silver_perch']], [/blue groper/, ['groper']]];
+const lawFits = (i, fish) => { const x = LAW_FISH.find(([re]) => re.test(NEAR.laws[i].en)); return !x || x[1].some((f) => fish.includes(f)); };
+const bigHooks = (w) => w.items.includes('hook80') || w.items.includes('hook60') || w.items.includes('hook6law');
+const isMulloway = (i) => /^Mulloway (here )?from/.test(NEAR.laws[i].en);
+// The size and the number for one fish at one place. `stale`: hidden because it is too old, `old`: shown with a mark.
+function limitOf(id, f, date) {
+  const p = placeOf(id), spot = spotOf(id), x = D.fish[f] || D.kin[f], shut = D.fish[f] && shutAt(D, f, spot, date), age = D.fish[f] ? limitAge(D, f, date, spot.zone) : ageOf(D, 'limits', D.rules.checked, date);
+  // A fish with a limit only and no version for this water keeps the one it has.
+  const law = D.fish[f] ? lawOf(D, f, spot.zone) : (x.zones && x.zones[spot.zone]) || x, water = lawsOf(p).find(isMulloway);
+  if (!law || (!x.pest && !shut && age === 'gone')) return { text: T('stale'), stale: true };
+  return { text: f === 'mulloway' && !shut && water !== undefined ? L(/from 46/.test(NEAR.laws[water].en) ? TACKLE.coorong : TACKLE.sea) : L(law.limit), old: !x.pest && !shut && age === 'old' };
+}
+function lawBody(p, fish, o) {
+  const date = o ? localDate(o.slot.from) : today(), spot = spotOf(p.id), age = ageOf(D, 'limits', D.rules.checked, date), net = o && D.methods[o.method].net;
+  const here = lawsOf(p), water = here.find(isMulloway);
+  const li = (title, text, more = '') => `<li>${title ? `<b>${title}</b> ` : ''}${esc(text)}${more}</li>`;
+  const limit = (f) => {
+    const x = D.fish[f] || D.kin[f];
+    // A fish with no rule in the app still gets the line that says so, with the official page.
+    if (!x) return li(`${cap(nameOf(f))}.`, L(TODAY.noRules), ` ${link('', D.rules.officialUrl, T('official'))}`);
+    if (spot.release && !x.pest) return '';
+    return li(`${cap(nameOf(f))}.`, limitOf(p.id, f, date).text, srcLinks(x.src));
+  };
+  const place = here.filter((i) => lawFits(i, fish) && !(fish.includes('mulloway') && i === water) && !(fish.includes('snapper') && /^Snapper from/.test(NEAR.laws[i].en)));
+  const general = D.rules.general.filter((g) => (g.law || (g.src && g.src.includes('pests') && fish.some((f) => f === 'carp' || f === 'redfin'))) && !(net && g.rod) && !(g.free && p.water === 'reservoir') && (!g.law || g.ban || age !== 'gone'));
+  return `${spot.bream && fish.includes('bream') && breamClosed(date) ? `<p class="note">${T('bream')}</p>${srcLinks(['breamLaw', 'breamHold'])}` : ''}${spot.release ? `<p class="note">${L(TODAY.care.release)}</p>` : ''}
+    ${p.water === 'reservoir' && p.note ? `<p class="note">${esc(L(p.note))}</p>` : ''}<ul class="facts law">${fish.map(limit).join('')}${place.map((i) => li('', `${L(NEAR.laws[i])}.`, ` ${link('', NEAR.laws[i].url, T('source'))}`)).join('')}${general.map((g) => li('', L(g), srcLinks(g.src))).join('')}</ul>
+    ${age === 'gone' ? `<p class="note">${T('staleLaw')}</p>` : age === 'old' ? `<p class="note">${T('oldRules')}</p>` : ''}<p>${T('checkedOn')}: ${dot(nice(D.rules.checked))} ${T('notices')}</p>${link('line', D.rules.officialUrl, T('official'))}`;
+}
+
+// What to change without bites: for the help screen.
+function noBites() {
+  const tk = !shownPlan && S.view === 'tackle' && S.tk.id, at = shownPlan ? [placeOf(shownPlan.spot), shownPlan.f] : tk ? [placeOf(S.tk.id), S.tk.f] : null, list = at && cardFor(...at) ? noList(...at) : null;
+  if (list) return `<ol>${(list.length ? list : TACKLE.general[wayOn(...at).kind] || TACKLE.general.bait).map((x) => `<li>${esc(L(x))}</li>`).join('')}</ol>`;
+  return shownPlan && methodOf(shownPlan).after ? `<p>${L(methodOf(shownPlan).after)}</p>` : '';
+}
+// What the law or good sense forbids with the chosen way. In a plan it stands on top, never inside a fold.
+function cardDanger(p, f) {
+  const card = cardFor(p, f); if (!card) return ['', ''];
+  return [bigHooks(wayOn(p, f)) && lawLike(p, 'From 5 am') ? `<p class="note danger">${WARN}<span>${L(TODAY.smallHook)}</span></p>${srcLinks(['sharks'])}` : '', card.safety.filter((x) => !x.src && (isRock(p) || !x.en.startsWith('Rocks and breakwaters'))).map((x) => `<p class="note danger">${WARN}<span>${esc(L(x))}</span></p>`).join('')];
+}
+// `short`: for a plan, only what goes inside its fold.
+function cardView(p, f, take, short) {
+  const card = cardFor(p, f);
+  if (!card) return '';
+  const no = noList(p, f);
+  const at = wayIndex(p, f), w = wayOn(p, f), words = (x) => onText(p, x);
+  const pic = RIGS.draw(w);
+  const rig = pic ? `<div class="rig">${pic.svg}<ol>${pic.list.map((x) => `<li>${esc(L(x))}</li>`).join('')}</ol></div>` : '';
+  const block = (t, x) => (x ? `<h3>${L(TACKLE[t])}</h3><p>${esc(L(x))}</p>` : '');
+  const ways = card.ways.length > 1 ? `<p><b>${L(TACKLE.way)}</b></p><div class="chips">${card.ways.map((x, i) => `<button data-way="${wayKey(p, f)}=${i}" aria-pressed="${i === at}">${esc(L(x.title))}</button>`).join('')}</div>` : `<p><b>${esc(L(w.title))}</b></p>`;
+  const [hookLaw, safe] = cardDanger(p, f);
+  const here = (CARDS.places[p.id] || []).filter((x) => x.f === f);
+  const body = `${w.tie.length ? `<h3>${L(TACKLE.tie)}</h3>${w.tie.map((x) => `<p>${esc(L(x))}</p>`).join('')}` : ''}${rig}${short ? '' : hookLaw}
+    <h3>${L(TACKLE[w.kind === 'lure' ? 'onLure' : 'onBait'])}</h3>${bulletsOf(w.on.map(words))}${block('where', w.where)}${block('when', w.when)}${block('how', w.how)}${take ? `<h3>${L(TACKLE.take)}</h3><p>${esc(itemNames(w.items))}</p>` : ''}
+    ${no.length ? `<h3>${L(TACKLE.noBites)}</h3><ol>${no.map((x) => `<li>${esc(L(x))}</li>`).join('')}</ol>` : ''}
+    ${here.length ? `<h3>${L(TACKLE.here)}</h3>${bulletsOf(here)}` : ''}`;
+  return short ? body : `<section class="tackle"><h2 class="group">${L(TACKLE.head)}</h2><div class="head">${ways}${body}${safe}</div></section>`;
+}
+// A fish with a card and no pictured way: the card alone, with the law and the knot. Without a place: where to go for it.
+const tackleBad = (x) => { const q0 = timeRange(), s = spotOf(x.id), b = q0 && bestPart(s, (usable() || [])[s.forecast], q0, dayOfTime(q0.from) ? AHEAD : 1); return b && b.danger; };
+const tackleOpen = (f) => (q) => cardFor(q, f) && !(shutUntil(q) >= iso(today())) && allowed(q, today()).some((r) => r.f === f);
+function tackleResults() {
+  const { f } = S.tk, how = sortOf('p', false), hits = orderPlaces(matching(placesIn().filter(tackleOpen(f)), S.q.tackle || '', placeText), how), rows = how === 'az' ? hits : [...hits].sort((a, b) => tricky(a) - tricky(b));
+  return `${foundNote('tackle', rows.length)}<div class="cards">${rows.map((q) => `<button class="card" data-tackle="${f}" data-p="${q.id}"><span class="where bareplace"><div><b>${esc(L(q.name))}</b><span>${driveTo(q)}\u00a0${L(LISTT.min)}</span></div></span>${careful({ danger: tackleBad(q) })}</button>`).join('')}</div>`;
+}
+function tackleView() {
+  const { f, id } = S.tk, date = today(), p = id && placeOf(id), title = cap(nameOf(f));
+  const badAt = tackleBad, openAt = tackleOpen(f);
+
+  if (!p) {
+    return `<main>${backTop()}<h1>${title}</h1>${picKey(f) ? ART[picKey(f)]() : ''}<p class="lead">${L(TACKLE.choose)}</p>${finder('tackle', 'p', { best: false })}</main>${footer()}`;
+  }
+  const bad = badAt(p);
+  const fold = (key, name, body) => `<details data-id="${key}" ${S.open[key] ? 'open' : ''}><summary>${name}</summary><div class="body">${body}</div></details>`;
+  return `<main>${backTop()}<article class="plan"><div class="head"><h1>${title}</h1>${picKey(f) ? ART[picKey(f)]() : ''}<p>${esc(L(p.name))}. ${roadText(p)}</p>${dangerNote(bad)}${riskOf(p)}${careList(p, { phase: 'day' }, true).map((s) => `<p class="note">${s}</p>`).join('')}</div>
+    ${openAt(p) ? `${cardView(p, f, true)}<div class="head"><h3>${T('knot')}</h3>${filmBox(whole('knot'))}</div>${fold('law', L(TODAY.rules), lawBody(p, [f]))}` : `<p class="note">${T('closed')}</p>`}
+    <div class="head">${link('line', directions(spotOf(p.id)), T('route'))}</div></article></main>${footer()}`;
+}
+
+// A word a beginner may not know is explained where it first stands on a screen.
+const WORDS = {
+  en: [[/\b[Bb]erley\b/, ' (food thrown in to draw fish)'], [/\b[Gg]ents\b/, ' (maggots)'], [/\b[Ss]plit shot\b/, ' (tiny weights pinched onto the line)'], [/\b[Cc]ockles?\b/, ' (pipi, a small shellfish)'], [/\b[Ll]ong[- ]shank\b/, ' (the straight part of the hook is long)'], [/\breel drag\b|\bthe drag\b/, ' (the brake of the reel)'], [/\b[Ss]hrimps?\b/, ' (a small freshwater prawn)'], [/\b[Yy]abb(y|ies)\b/, ' (a freshwater crayfish)'], [/\bmono\b/, ' (plain clear fishing line)']],
+  ru: [[/ракушк(а|и|ой|е)(?! *\()/i, ' (в магазине: cockles)'], [/длинн(ой|ая) ножк(ой|а)/, ' (прямая часть крючка длиннее обычной)'], [/фрикцион(а|ом)?/, ' (тормоз катушки)'], [/(?<![а-яё])моно(?![а-яё])/i, ' (обычная прозрачная леска)']],
+};
+function explain() {
+  const left = [...WORDS[S.lang]], walk = document.createTreeWalker(document.getElementById('app'), NodeFilter.SHOW_TEXT), nodes = [];
+  while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('button, a, summary, em, h1, h2, h3, option, svg, [lang="en"], label')) nodes.push(walk.currentNode);
+  for (const n of nodes) for (let i = left.length - 1; i >= 0; i -= 1) {
+    const [re, note] = left[i], text = n.nodeValue, hit = re.exec(text);
+    if (!hit) continue;
+    const end = hit.index + hit[0].length;
+    if (!/^\s*\(/.test(text.slice(end))) n.nodeValue = `${text.slice(0, end)}${note}${text.slice(end)}`;
+    left.splice(i, 1);
+  }
+}
