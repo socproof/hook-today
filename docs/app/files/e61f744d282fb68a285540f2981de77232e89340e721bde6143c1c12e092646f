@@ -1,0 +1,170 @@
+// Map of every place, drawn on the phone from shore.js: works with no connection and asks nobody for tiles.
+// Loaded after today.js and before app.js, shares their state S and helpers.
+const MAPT = {
+  tab: { en: 'Map', ru: 'Карта' }, title: { en: 'All places', ru: 'Все места' }, pick: { en: 'Choose a place', ru: 'Выбери место' },
+  noneFish: { en: 'No such place among those for the chosen fish and time.', ru: 'Среди мест для выбранной рыбы и времени такого нет.' },
+  find: { en: 'Name', ru: 'Название' }, none: { en: 'No place with such a name.', ru: 'Места с таким названием нет.' }, any: { en: 'Any fish', ru: 'Любая рыба' }, which: { en: 'Which fish', ru: 'Какая рыба' },
+  legend: { en: 'A dot is a place. A number: several places, tap to come closer.', ru: 'Точка это место. Цифра: там несколько мест, нажми, чтобы приблизить.' },
+  red: { en: 'Green dot: in your plan. Red area: fishing is banned or limited, see the rules of the place.', ru: 'Зелёная точка: в твоём плане. Красное пятно: ловить нельзя или с ограничениями, смотри правила места.' }, tap: { en: 'Tap a dot.', ru: 'Нажми на точку.' }, closer: { en: 'Closer', ru: 'Ближе' }, wider: { en: 'Wider', ru: 'Дальше' }, whole: { en: 'All', ru: 'Всё' },
+  best: { en: 'Best hours', ru: 'Лучшие часы' }, open: { en: 'Open', ru: 'Подробнее' }, take: { en: 'Choose this place', ru: 'Выбрать это место' }, later: { en: 'No good hours known for the next three days.', ru: 'На ближайшие три дня хороших часов не видно.' },
+  shown: { en: 'Places', ru: 'Места' }, top: { en: 'The best of them', ru: 'Лучшие из них' }, tone: { en: 'Dark dot: good place and time. White dot: a weaker one.', ru: 'Тёмная точка: хорошее место и время. Белая: слабее.' }, noneThen: { en: 'No place for this fish at the chosen time. Change "When" above.', ru: 'В выбранное время для этой рыбы мест нет. Смени «Когда» наверху.' },
+  line: { en: 'in a straight line', ru: 'по прямой' }, you: { en: 'from you', ru: 'от тебя' }, shut: { en: 'May not be caught here now', ru: 'Сейчас ловить нельзя' }, lives: { en: 'Who lives here', ru: 'Кто здесь водится' },
+};
+// Straight-line distance always says from where.
+const [LA0, LO0, KM0, CO0] = SHORE.origin;
+const toMap = (lat, lon) => [(lon - LO0) * KM0 * CO0, (LA0 - lat) * KM0];
+const PINS = NEAR.places.map((p) => ({ p, at: toMap(...p.stand) }));
+const ZOOM = [0.0006, 0.5];
+// Lines of the map, made once. From afar the rough outline of everything, closer only the squares on the screen.
+const shapes = {}, NO_SHAPE = {};
+const shape = (key, d) => (shapes[key] = shapes[key] || new Path2D(d));
+// The banks of the waters in a square without the straight edges where the square was cut (tools/shore.js: 200 m over its border).
+function banks(key, d) {
+  if (shapes[key]) return shapes[key];
+  const out = new Path2D(), cut = (v) => { const r = ((v % SHORE.tile) + SHORE.tile) % SHORE.tile; return r === 200 || r === SHORE.tile - 200; };
+  for (const part of d.split('M').filter(Boolean)) {
+    const n = part.match(/-?\d+/g).map(Number), p = [[n[0], n[1]]];
+    for (let i = 2; i < n.length; i += 2) p.push([p[p.length - 1][0] + n[i], p[p.length - 1][1] + n[i + 1]]);
+    p.push(p[0]); out.moveTo(...p[0]);
+    for (let i = 1; i < p.length; i += 1) if (key !== 'farbanks' && [0, 1].some((a) => p[i][a] === p[i - 1][a] && cut(p[i][a]))) out.moveTo(...p[i]); else out.lineTo(...p[i]);
+  }
+  return (shapes[key] = out);
+}
+const FAR_K = 0.004;
+function squares(W, H) {
+  const { x, y, k } = S.cam, n = (v) => Math.floor(v / SHORE.tile), out = [];
+  if (k < FAR_K) return [['far', SHORE.far]];
+  for (let i = n(x - W / 2 / k); i <= n(x + W / 2 / k); i += 1) for (let j = n(y - H / 2 / k); j <= n(y + H / 2 / k); j += 1) out.push([`${i},${j}`, SHORE.tiles[`${i},${j}`] || NO_SHAPE]);
+  return out;
+}
+const inTime = (p, f) => bestIn(p, timeRange(), f);
+// With a fish chosen: only places with hours for it in the chosen time.
+const onMap = () => (S.mapFish ? remember(`m${S.mapFish}|${S.free}|${S.part}`, () => PINS.filter(({ p }) => allowed(p, today()).some((r) => r.f === S.mapFish) && inTime(p, S.mapFish))) : PINS);
+const goesBack = (p, f) => (p.release ? `<p class="note">${L(TODAY.care.release)}</p>` : spotOf(p.id).noEat ? `<p class="note">${funText(f && [f])}</p>` : '');
+// How good a place is for the chosen fish. Without a fish, or with ratings hidden as too old, every dot is dark.
+const pinRate = (p) => { const f = S.mapFish, w = f && inTime(p, f), x = w && w.fish.find((y) => y.f === f); return x ? remember(`n${p.id}|${f}|${S.free}|${S.part}`, () => levelOf(p, x, w)) : null; };
+// The list of places is kept for half an hour, and the last hours of a place can run out meanwhile: the time to get there counts.
+const bestPins = () => onMap().map(({ p }) => ({ p, w: inTime(p, S.mapFish) })).filter((x) => x.w).map(({ p, w }) => ({ p, r: mark(p, w, S.mapFish) })).sort((a, b) => byMark(a.r, b.r)).slice(0, 4);
+// The best hours ahead: within 24 hours if there are any, else within the three days of the forecast.
+const bestAhead = (p, f) => windowsOf(p, Date.now(), Date.now() + 24 * HOUR, f)[0] || windowsOf(p, Date.now(), dayRange(2).to, f)[0] || null;
+
+function mapView() {
+  return `<main>${S.mapPick ? backTop() : `<div class="top"><p class="brand" style="flex:1">${S.mapFish ? `${fishName(S.mapFish)}: ${count(onMap().length)}` : `${L(MAPT.title)}: ${NEAR.places.length}`}</p>${langButton()}</div>`}${S.mapPick ? `<h1>${L(MAPT.pick)}</h1>` : ''}${whenLine()}
+    <div class="mapkeys">${findBox('map', FIND.place)}${pickButton('mapfish', L(MAPT.any), L(MAPT.which))}</div>${pickPanel('mapfish')}
+    <div id="res-map">${foundList()}</div>
+    <div class="mapbox"><canvas id="map" role="img" aria-label="${L(MAPT.title)}"></canvas><div class="zoom"><button data-zoom="2" aria-label="${L(MAPT.closer)}">+</button><button data-zoom="0.5" aria-label="${L(MAPT.wider)}">&minus;</button><button data-zoom="0" class="all">${L(MAPT.whole)}</button></div><small>© OpenStreetMap</small></div>
+    <div id="spot">${spotCard()}</div></main>${S.mapPick ? '' : tabs('map')}`;
+}
+function foundList() {
+  if (!asked('map')) return '';
+  const l = orderPlaces(matching(onMap().map((x) => x.p), S.q.map, placeText), sortOf('p', false));
+  return `${sortBar('p', false)}${l.length || !S.mapFish ? foundNote('map', l.length) : `<p class="rule" role="status">${L(MAPT.noneFish)}</p>`}${l.length ? `<div class="found opts">${l.map((p) => `<button data-pin="${p.id}"><b>${esc(L(p.name))}</b>${minutes(p)}</button>`).join('')}</div>` : ''}`;
+}
+function spotCard() {
+  const p = placeOf(S.pin);
+  if (!p && S.mapFish) { const n = onMap().length; return n ? `<p class="lead">${pinRate(onMap()[0].p) === null ? L(MAPT.tap) : L(MAPT.tone)} ${L(MAPT.red)}</p><p><b>${L(MAPT.top)}</b></p><div class="found best4">${bestPins().map(({ p: q, r }) => `<button data-pin="${q.id}"><b>${esc(L(q.name))}</b><span>${bars(r.n)}</span>${minutes(q)}</button>`).join('')}</div>` : `<p class="lead">${L(MAPT.noneThen)}</p>`; }
+  if (!p) return `<p class="lead">${L(MAPT.tap)} ${L(MAPT.legend)} ${L(MAPT.red)}</p>`;
+  const w = inTime(p, S.mapFish || undefined) || bestAhead(p, S.mapFish || undefined), t = w && target(w), kinds = allowed(p, today()).map((r) => r.f), first = kinds.filter((f) => waysOf(f).length || cardFor(p, f)), rest = kinds.filter((f) => !first.includes(f)), shut = p.fish.map((r) => r.f).filter((f) => !kinds.includes(f));
+  return `<section class="card spot"><h2>${esc(L(p.name))}</h2><p>${waterName(p)}. ${roadText(p)}</p>${ferryNote(p)}${riskOf(p)}${goesBack(p)}${w ? `<p><b>${L(MAPT.best)}:</b> ${dayWord(w.from)}, ${goodUntil(w)}, ${nameOf(t.f)}</p>${manyWays(p, t.f) ? `<p><b>${L(TACKLE.way)}:</b> ${waysLine(p, t.f).toLowerCase()}</p>` : ''}${chance(levelOf(p, t, w), t.f)}${careful(w)}` : `<p>${L(MAPT.later)}</p>`}
+    <p><b>${L(MAPT.lives)}:</b> ${[...first, ...rest].map(nameOf).join(', ')}.</p>${shut.length ? `<p><b>${L(MAPT.shut)}:</b> ${shut.map(nameOf).join(', ')}.</p>` : ''}
+    ${S.mapPick ? `<button class="go" data-take="${p.id}">${L(MAPT.take)}</button>` : w ? `<button class="go" ${showData(p, w, t.f)}>${L(MAPT.open)}</button>${waysOf(t.f).length ? tripButton(p.id, t.f, w) : ''}` : link('line', directions(spotOf(p.id)), T('route'))}</section>`;
+}
+
+// ---- Drawing and fingers. S.cam: x, y in metres in the middle, k pixels in a metre.
+function camOn(points, W, H) {
+  const X = points.map((q) => q[0]), Y = points.map((q) => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(0.05, W / (x1 - x0 + 1) * 0.86, H / (y1 - y0 + 1) * 0.86) };
+}
+let marks = [], stopMap = null;
+function paintMap(cv) {
+  const W = cv.clientWidth, H = cv.clientHeight, r = Math.min(3, devicePixelRatio || 1);
+  if (!W) return;
+  if (cv.width !== Math.round(W * r) || cv.height !== Math.round(H * r)) { cv.width = Math.round(W * r); cv.height = Math.round(H * r); }
+  const g = cv.getContext('2d'), { x, y, k } = S.cam, to = ([a, b]) => [(a - x) * k + W / 2, (b - y) * k + H / 2];
+  g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#CFE0DA'; g.fillRect(0, 0, W, H);
+  g.setTransform(r * k, 0, 0, r * k, r * (W / 2 - x * k), r * (H / 2 - y * k));
+  const [bx, by, bX, bY] = SHORE.box; g.beginPath(); g.rect(bx, by, bX - bx, bY - by); g.save(); g.clip();
+  g.fillStyle = '#F1ECD8'; g.fillRect(bx, by, bX - bx, bY - by);
+  const seen = squares(W, H), each = (n, draw) => { for (const [at, t] of seen) if (t[n]) draw(shape(`${at}${n}`, t[n])); };
+  g.fillStyle = '#A9CFD6'; each('sea', (p) => g.fill(p)); each('water', (p) => g.fill(p, 'evenodd'));
+  // From afar a river is narrower than a dot of the screen: its banks are drawn as a line.
+  if (k < 0.012) { g.strokeStyle = '#A9CFD6'; g.lineWidth = 1.5 / k; for (const [at, t] of seen) if (t.water) g.stroke(banks(`${at}banks`, t.water)); }
+  const nofish = shape('nofish', SHORE.nofish);
+  g.fillStyle = 'rgba(200,45,10,.5)'; g.fill(nofish); g.strokeStyle = '#B32F0A'; g.lineWidth = 2 / k; g.stroke(nofish);
+  const line = (n, color, px) => { g.strokeStyle = color; g.lineWidth = px / k; each(n, (p) => g.stroke(p)); };
+  if (k > 0.012) line('street', '#C4BFAB', 1);
+  line('road', '#B08A4E', k > 0.004 ? 2 : 1);
+  g.strokeStyle = '#B32F0A'; g.lineWidth = 3 / k; g.stroke(shape('barrage', SHORE.barrage)); g.restore();
+  g.setTransform(r, 0, 0, r, 0, 0); g.textBaseline = 'middle';
+  const text = (s, X, Y, font) => { g.font = font; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = '#FBF8EC'; g.strokeText(s, X, Y); g.fillStyle = '#12312F'; g.fillText(s, X, Y); };
+  const c = centre(), [mx, my] = to(toMap(c.lat, c.lon));
+  // Places closer than a finger become one dot with a number.
+  marks = [];
+  for (const pin of onMap()) {
+    const [X, Y] = to(pin.at); if (X < -30 || Y < -30 || X > W + 30 || Y > H + 30) continue;
+    const near = pin.p.id !== S.pin && marks.find((m) => !m.on && Math.hypot(m.X - X, m.Y - Y) < 33);
+    if (near) near.pins.push(pin); else marks.push({ X, Y, pins: [pin], on: pin.p.id === S.pin });
+  }
+  const said = [], names = [];
+  for (const t of Object.values(D.towns)) {
+    const at = toMap(t.lat, t.lon), [X, Y] = to(at), wide = L(t.name).length * 8 + 12;
+    if (at[1] < by || said.some((q) => Math.abs(q[1] - Y) < 18 && X < q[0] + q[2] && q[0] < X + wide)) continue;
+    said.push([X, Y, wide]); names.push([L(t.name), X, Y]);
+  }
+  const going = new Set(S.trips.map((t) => t.spot));
+  for (const m of [...marks].sort((a, b) => a.on - b.on)) {
+    const n = m.pins.length, { p } = m.pins[0], mine = m.pins.some((q) => going.has(q.p.id)), weak = !m.on && !mine && m.pins.every((q) => (pinRate(q.p) ?? 3) < 3);
+    g.beginPath(); g.arc(m.X, m.Y, m.on || n > 1 ? 16 : 12, 0, 7);
+    g.fillStyle = m.on ? '#F2B632' : mine ? '#2F6B3A' : weak ? '#FBF8EC' : '#12312F'; g.fill(); g.lineWidth = m.on ? 4 : weak ? 3.5 : 2.5; g.strokeStyle = !m.on && !weak ? '#FBF8EC' : '#12312F'; g.stroke();
+    if (n > 1) { g.textAlign = 'center'; g.fillStyle = weak ? '#12312F' : '#FBF8EC'; g.font = '700 15px Roboto, system-ui, sans-serif'; g.fillText(n, m.X, m.Y + 1); }
+  }
+  // The person stands above the numbers: a ring keeps the number under it readable.
+  if (S.place === 'here' && S.here) { g.beginPath(); g.arc(mx, my, 8, 0, 7); g.fillStyle = '#1D5FBF'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#fff'; g.stroke(); }
+  // Town names go on top of the dots, on the side with the fewest dots under them.
+  g.textAlign = 'left'; g.font = '600 13px Roboto, system-ui, sans-serif';
+  for (const [s, X, Y] of names) {
+    const w = g.measureText(s).width, hits = ([x, y]) => marks.filter((m) => m.X > x - 16 && m.X < x + w + 16 && Math.abs(m.Y - y) < 22).length + (x < 2 || x + w > W ? 9 : 0);
+    const [x, y] = [[X + 8, Y - 16], [X - w / 2, Y - 28], [X - w - 14, Y], [X + 18, Y], [X - w / 2, Y + 28]].sort((a, b) => hits(a) - hits(b))[0];
+    text(s, x, y, '600 13px Roboto, system-ui, sans-serif');
+  }
+  g.textAlign = 'center';
+  const sel = marks.find((m) => m.on); if (sel) { const s = L(sel.pins[0].p.name), font = '700 14px Roboto, system-ui, sans-serif'; g.font = font; const half = Math.min(W / 2, g.measureText(s).width / 2 + 6), edge = sel.Y > H - 190 ? 60 : 0; text(s, Math.max(half, Math.min(Math.max(half, W - half - edge), sel.X)), sel.Y + 27, font); }
+}
+function showSpot(id) { S.pin = id; const box = document.getElementById('spot'); if (box) box.innerHTML = spotCard(); }
+function startMap() {
+  if (stopMap) { stopMap(); stopMap = null; }
+  const cv = document.getElementById('map'); if (!cv) return;
+  const W = cv.clientWidth, H = cv.clientHeight, all = () => camOn(PINS.map((q) => q.at), W, H);
+  // With a fish chosen every place for it is in sight, left of the buttons, so that the number above the map and the dots agree.
+  if (!S.cam && S.mapFish && onMap().length) { const c = camOn(onMap().map((q) => q.at), W - 64, H); S.cam = { ...c, x: c.x + 32 / c.k }; }
+  if (!S.cam && outside()) S.cam = all();
+  if (!S.cam) { const c = centre(), o = toMap(c.lat, c.lon), R = (S.far > 30 ? 40 : 20) * 500; S.cam = camOn([[o[0] - R, o[1] - R], [o[0] + R, o[1] + R]], W, H); }
+  let due = 0; const soon = () => { due = due || requestAnimationFrame(() => { due = 0; if (cv.isConnected) paintMap(cv); }); };
+  const zoom = (by, X = cv.clientWidth / 2, Y = cv.clientHeight / 2) => { const c = S.cam, k = Math.max(ZOOM[0], Math.min(ZOOM[1], c.k * by)), dx = X - cv.clientWidth / 2, dy = Y - cv.clientHeight / 2; S.cam = { k, x: c.x + dx / c.k - dx / k, y: c.y + dy / c.k - dy / k }; soon(); };
+  cv.zoomBy = (by) => { if (by) zoom(by); else { S.cam = all(); soon(); } };
+  cv.repaint = soon;
+  const at = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  const fingers = new Map(); let moved = 0;
+  cv.onpointerdown = (e) => { if (!fingers.size) moved = 0; fingers.set(e.pointerId, at(e)); if (fingers.size > 1) moved = 99; cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = (e) => {
+    const was = fingers.get(e.pointerId); if (!was) return;
+    const now = at(e), other = [...fingers].find(([id]) => id !== e.pointerId);
+    moved += Math.hypot(now[0] - was[0], now[1] - was[1]);
+    fingers.set(e.pointerId, now);
+    if (other) { const o = other[1], a = Math.hypot(was[0] - o[0], was[1] - o[1]), b = Math.hypot(now[0] - o[0], now[1] - o[1]); if (a > 8 && b > 8) zoom(b / a, (now[0] + o[0]) / 2, (now[1] + o[1]) / 2); }
+    const share = other ? 2 : 1; if (moved > 8) { S.cam = { ...S.cam, x: S.cam.x - (now[0] - was[0]) / S.cam.k / share, y: S.cam.y - (now[1] - was[1]) / S.cam.k / share }; soon(); }
+  };
+  cv.onpointercancel = (e) => { fingers.delete(e.pointerId); };
+  cv.onpointerup = (e) => {
+    const p = at(e); if (!fingers.delete(e.pointerId) || moved > 8 || fingers.size) return;
+    const m = marks.map((x) => ({ x, d: Math.hypot(x.X - p[0], x.Y - p[1]) })).filter((x) => x.d < 26).sort((a, b) => a.d - b.d)[0]; if (!m) return;
+    const { pins } = m.x;
+    if (pins.length > 1 && S.cam.k < ZOOM[1] * 0.9) { const c = camOn(pins.map((q) => q.at), W, H); S.cam = { x: c.x, y: c.y, k: Math.min(ZOOM[1], Math.max(S.cam.k * 1.8, Math.min(W, H) * 0.6 / Math.max(1, ...pins.map((q) => 2 * Math.hypot(q.at[0] - c.x, q.at[1] - c.y))))) }; } else showSpot(pins[0].p.id);
+    soon();
+  };
+  cv.onwheel = (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.25 : 0.8, ...at(e)); };
+  const size = new ResizeObserver(soon); size.observe(cv); stopMap = () => size.disconnect();
+  paintMap(cv);
+}
+// A place found by its name: the map goes there.
+function goPin(id) { const p = placeOf(id), [x, y] = toMap(...p.stand); S.cam = { x, y, k: 0.03 }; S.q.map = ''; S.pk = null; S.pin = id; if (S.mapFish && !onMap().some((q) => q.p === p)) S.mapFish = ''; }
