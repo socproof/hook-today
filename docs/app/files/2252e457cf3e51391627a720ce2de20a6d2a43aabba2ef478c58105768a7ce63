@@ -1,0 +1,52 @@
+// The log and the plan as a file, to carry them to another phone. Pure functions, see test/journal.test.js.
+// A file can come from anywhere: nothing of it is taken as it is, every entry is built anew from checked values.
+const JOURNAL = (() => {
+  const APP = 'hook-today', V = 1, HOUR = 36e5, NOTE = 50000, MOST = 5000;
+  const { MANY, LONG, PART, WHY } = typeof OWN === 'undefined' ? require('./own.js') : OWN;
+  const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v), text = (v) => (typeof v === 'string' ? v.slice(0, NOTE) : '');
+  const time = (v) => Number.isFinite(v) && v > Date.UTC(2000, 0) && v < Date.UTC(2100, 0), listOf = (v, ok) => (Array.isArray(v) ? [...new Set(v.filter(ok))] : undefined);
+  const span = (x) => time(x.from) && time(x.to) && x.to > x.from && x.to - x.from <= 48 * HOUR;
+  // know: { place(id), fish(id) } say whether the app has such a place or fish, or had it once.
+  function entry(x, know) {
+    if (!plain(x) || typeof x.plan !== 'string' || !/^\w+\/\w*$/.test(x.plan) || typeof x.ok !== 'boolean' || typeof x.at !== 'string' || !time(Date.parse(x.at))) return null;
+    if (!know.place(x.plan.split('/')[0])) return null;
+    const out = { at: new Date(x.at).toISOString(), plan: x.plan, f: typeof x.f === 'string' && know.fish(x.f) ? x.f : undefined, ok: x.ok, note: text(x.note) };
+    if (span(x)) { out.from = x.from; out.to = x.to; }
+    out.got = listOf(x.got, (f) => f === 'other' || (typeof f === 'string' && know.fish(f))); out.why = listOf(x.why, (w) => WHY.includes(w));
+    for (const [k, all] of [['many', MANY], ['long', LONG], ['part', PART]]) if (all.includes(x[k])) out[k] = x[k];
+    return JSON.parse(JSON.stringify(out));
+  }
+  function trip(t, know) {
+    if (!plain(t) || typeof t.spot !== 'string' || !know.place(t.spot) || typeof t.f !== 'string' || !know.fish(t.f) || !span(t)) return null;
+    return { id: `${t.spot}-${t.f}-${t.from}`, spot: t.spot, f: t.f, from: t.from, to: t.to, ...(text(t.note) ? { note: text(t.note) } : {}) };
+  }
+  const write = (log, trips, at = new Date()) => JSON.stringify({ app: APP, v: V, saved: at.toISOString(), log, trips });
+  // { log, trips, bad } with bad = entries this app cannot take, or { error: 'alien' | 'newer' }.
+  function read(raw, know) {
+    let d; try { d = JSON.parse(String(raw).replace(/^\uFEFF/, '')); } catch { return { error: 'alien' }; }
+    if (!plain(d) || d.app !== APP || !Number.isInteger(d.v)) return { error: 'alien' };
+    if (d.v > V) return { error: 'newer' };
+    if (!Array.isArray(d.log) || !Array.isArray(d.trips) || d.log.length > MOST || d.trips.length > MOST) return { error: 'alien' };
+    const log = d.log.map((x) => entry(x, know)).filter(Boolean), trips = d.trips.map((t) => trip(t, know)).filter(Boolean);
+    return { log, trips, bad: d.log.length + d.trips.length - log.length - trips.length };
+  }
+  // Only the answers can be changed after an entry is written: another note or result is another entry.
+  const keyOf = (x) => JSON.stringify([Date.parse(x.at), x.plan, x.f || '', x.ok, text(x.note)]), same = (x) => JSON.stringify([keyOf(x), x.got || [], x.why || [], x.many, x.long, x.part]);
+  // Takes from `list` what `mine` does not hold yet. Two alike entries of one day are two entries, not a repeat.
+  function without(list, mine, key) {
+    const left = new Map(); for (const x of mine) left.set(key(x), (left.get(key(x)) || 0) + 1);
+    return list.filter((x) => { const n = left.get(key(x)); if (!n) return true; left.set(key(x), n - 1); return false; });
+  }
+  // Entry x tells how the planned trip t went. Written from the steps of the plan it has no hours, only the moment of writing.
+  const tells = (x, t) => x.f === t.f && x.plan.split('/')[0] === t.spot && (x.from ? x.from === t.from : Date.parse(x.at) >= t.from && Date.parse(x.at) <= t.from + 24 * HOUR);
+  // What the file adds to this phone. An entry changed here later stays as it is here.
+  function fresh(file, log, trips) {
+    // First the exact repeats on both sides, then those that differ only in the answers.
+    const add = without(without(file.log, log, same), without(log, file.log, same), keyOf), near = (t, u) => t.spot === u.spot && t.f === u.f && Math.abs(t.from - u.from) < HOUR;
+    const told = [...log, ...add], plans = [];
+    for (const t of file.trips) if (![...trips, ...plans].some((u) => near(t, u)) && !told.some((x) => tells(x, t))) plans.push(t);
+    return { log: add, trips: plans };
+  }
+  return { write, read, fresh, tells };
+})();
+if (typeof module !== 'undefined') module.exports = JOURNAL;
