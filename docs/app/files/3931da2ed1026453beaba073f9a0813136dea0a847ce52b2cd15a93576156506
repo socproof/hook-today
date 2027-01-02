@@ -1,0 +1,218 @@
+// The planner: places and hours the person has put aside, how a trip went, and the page of one fish at one place.
+// Everything stays on the phone. Loaded before app.js, shares its state S and helpers.
+const TRIPT = {
+  now: { en: 'Where to go', ru: 'Куда ехать' }, tab: { en: 'My plan', ru: 'Мой план' },
+  add: { en: 'Add to my plan', ru: 'Добавить в план' }, on: { en: 'In my plan. Remove', ru: 'В плане. Убрать' }, drop: { en: 'Remove', ru: 'Убрать' }, open: { en: 'What to buy and how to catch', ru: 'Что купить и как поймать' },
+  write: { en: 'Write down a catch', ru: 'Записать улов' }, when: { en: 'Day', ru: 'День' }, spot: { en: 'Place', ru: 'Место' }, fish: { en: 'Fish', ru: 'Рыба' }, none: { en: 'Not sure or nothing', ru: 'Не знаю или пусто' }, kept: { en: 'Written down.', ru: 'Записано.' }, more: { en: 'Write down another', ru: 'Записать ещё' }, ahead: { en: 'This day has not come yet. Choose today or an earlier day.', ru: 'Этот день ещё не наступил. Выбери сегодня или раньше.' }, unwrite: { en: 'Undo', ru: 'Отменить' },
+  lost: { en: 'This place is no longer in the app: we could not confirm that it is open to the public and good to fish from. Choose another one.', ru: 'Этого места больше нет в приложении: мы не смогли подтвердить, что туда можно всем и что там удобно ловить. Выбери другое.' },
+  empty: { en: 'Nothing here yet. Add as many places as you like, then keep the ones you will go to.', ru: 'Пока пусто. Добавь сколько хочешь мест, а потом оставь те, куда поедешь.' }, how: { en: 'Open a place and tap "Add to my plan". A few places without steps have no such button.', ru: 'Открой место и нажми «Добавить в план». У нескольких мест без шагов такой кнопки нет.' },
+  clash: { en: 'At the same time as', ru: 'В те же часы, что и' }, tight: { en: 'Too little time to get here after', ru: 'Не успеть доехать после' }, choose: { en: 'Keep one of them.', ru: 'Оставь что-то одно.' },
+  went: { en: 'How did it go?', ru: 'Как прошло?' }, yes: { en: 'Caught', ru: 'Поймал' }, no: { en: 'Nothing', ru: 'Пусто' }, not: { en: 'Did not go', ru: 'Не ездил' }, dropped: { en: 'Removed from the plan', ru: 'Убрано из плана' }, note: { en: 'Note: the bait it took, or what went wrong', ru: 'Заметка: на что брала, что мешало' },
+  cut: { en: 'Do not go at these hours: the tide takes the shore away here. Choose other hours.', ru: 'В эти часы не езди: прилив здесь закрывает берег. Выбери другие часы.' },
+  past: { en: 'These hours are over.', ru: 'Эти часы уже прошли.' }, done: { en: 'My trips', ru: 'Мои поездки' }, over: { en: 'These hours are over. Fishing on? The steps below still hold.', ru: 'Эти часы уже прошли. Ловишь дальше? Шаги ниже те же.' }, also: { en: 'Who bites here at these hours', ru: 'Кто клюёт здесь в эти часы' },
+  full: { en: 'Not saved: the phone has no room left. Delete something on the phone and try again.', ru: 'Не сохранилось: на телефоне нет места. Удали что-нибудь и попробуй ещё раз.' },
+  remind: { en: 'Remind me of my trips', ru: 'Напоминать о поездках' }, remindP: { en: 'The evening before, between 7 and 8 pm. Then one more look at the weather about 3 hours before, for an early trip late the evening before. If it turned bad, a warning comes.', ru: 'Накануне вечером, между 19:00 и 20:00. Потом ещё раз проверит погоду: примерно за 3 часа, а для ранней поездки поздно вечером накануне. Если испортилась, придёт предупреждение.' },
+  mute: { en: 'Notifications of Hook Today are switched off on this phone.', ru: 'Уведомления Hook Today на этом телефоне выключены.' }, unmute: { en: 'Open phone settings', ru: 'Открыть настройки телефона' }, remindOld: { en: 'The new version of the app can remind you of a trip. Download it from the page and install it over this one: your plan stays.', ru: 'Новая версия приложения умеет напоминать о поездке. Скачай её со страницы и поставь поверх этой: план останется.' },
+  channel: { en: 'Trips from my plan', ru: 'Поездки из моего плана' }, trip: { en: 'Trip', ru: 'Поездка' }, buyYet: { en: 'Check that you have', ru: 'Проверь, есть ли' }, wetter: { en: 'Open the app and look for calmer hours.', ru: 'Открой приложение и посмотри, есть ли часы потише.' }, unsure: { en: 'Could not check the weather. Open the app before you go.', ru: 'Погоду проверить не удалось. Перед выездом открой приложение.' },
+  where: { en: 'Where else it bites', ru: 'Где ещё её ловят' }, rule: { en: 'May I keep it', ru: 'Можно ли забрать' }, tell: { en: 'How to tell it', ru: 'Как узнать' }, free: { en: 'Forecast covers three days: today, tomorrow and the day after.', ru: 'Прогноз есть на три дня: сегодня, завтра и послезавтра.' },
+};
+// What is asked after a trip is written down. One tap already saved it: every answer here is extra.
+const TELL = {
+  free: { en: 'You can skip any of these.', ru: 'Можно не отвечать.' },
+  got: { en: 'What did you catch', ru: 'Кого поймал' }, many: { en: 'How many in all', ru: 'Сколько всего' }, long: { en: 'How long did you fish', ru: 'Сколько ловил' }, part: { en: 'When', ru: 'Когда' }, why: { en: 'What do you think was in the way', ru: 'Почему, как думаешь' },
+  other: { en: 'Another fish', ru: 'Другая рыба' }, edit: { en: 'Change', ru: 'Изменить' }, del: { en: 'Delete', ru: 'Удалить' }, pickSpot: { en: 'Choose the place', ru: 'Выбери место' },
+  many_: { 1: { en: '1', ru: '1' }, '2-3': { en: '2-3', ru: '2-3' }, '4-9': { en: '4-9', ru: '4-9' }, '10+': { en: '10 or more', ru: '10 и больше' } },
+  long_: { '<1': { en: 'Under an hour', ru: 'Меньше часа' }, '1-2': { en: '1-2 hours', ru: '1-2 часа' }, '2-4': { en: '2-4 hours', ru: '2-4 часа' }, '4+': { en: 'Over 4 hours', ru: 'Больше 4 часов' } },
+  part_: { morn: { en: 'Morning', ru: 'Утром' }, day: { en: 'Day', ru: 'Днём' }, eve: { en: 'Evening', ru: 'Вечером' }, night: { en: 'Night', ru: 'Ночью' } },
+  why_: { nobite: { en: 'No bites', ru: 'Не клевало' }, weed: { en: 'Weed in the water', ru: 'Трава, тина' }, lost: { en: 'Bites, but it got off', ru: 'Клевало, но сошла' }, rough: { en: 'Wind or waves', ru: 'Ветер, волны' }, snag: { en: 'Snags, tangles', ru: 'Зацепы, леска' }, small: { en: 'All too small', ru: 'Только мелочь' }, other: { en: 'Something else', ru: 'Другое' } },
+};
+function tellView(x) {
+  const id = x.plan.split('/')[0], p = placeOf(id), can = p ? [...new Set([x.f, ...p.fish.filter((r) => !r.unwanted).map((r) => r.f)].filter(Boolean))] : [x.f].filter(Boolean);
+  const at = S.log.indexOf(x), ask = (k, list, text) => `<div><b id="tell-${k}-${at}">${L(TELL[k])}</b><div class="chips" role="group" aria-labelledby="tell-${k}-${at}">${list.map((v) => `<button data-tell="${k}" data-i="${at}" data-v="${v}" aria-pressed="${Array.isArray(x[k]) ? x[k].includes(v) : x[k] === v}">${text(v)}</button>`).join('')}</div></div>`;
+  const word = (k) => (v) => L(TELL[`${k}_`][v]);
+  return `<div class="tell"><p>${L(TELL.free)}</p>${x.ok ? `${can.length ? ask('got', [...can, 'other'], (f) => (f === 'other' ? L(TELL.other) : cap(nameOf(f)))) : ''}${ask('many', OWN.MANY, word('many'))}` : ask('why', OWN.WHY, word('why'))}${ask('long', OWN.LONG, word('long'))}${x.from ? '' : ask('part', OWN.PART, word('part'))}</div>`;
+}
+const sameTrip = (t, spot, f, from) => t.spot === spot && t.f === f && Math.abs(t.from - from) < HOUR;
+const inPlan = (spot, f, from) => S.trips.some((t) => sameTrip(t, spot, f, from));
+const saveTrips = () => { const ok = store.set('trips', S.trips); if (S.remind) tellPhone('remind'); return ok; };
+
+// The law or an owner closed the place or the fish after the trip was written down.
+const tripShut = (p, t) => !allowed(p, localDate(t.from)).some((r) => r.f === t.f) || (spotOf(p.id).closedUntil && iso(localDate(t.from)) <= spotOf(p.id).closedUntil);
+
+// Kept by an older version, at a shore the sea takes back: one bad half hour is enough.
+function tripCut(p, t) {
+  for (let at = t.from; (p.ebb || p.narrow) && at < t.to; at += HOURS.STEP) if (HOURS.cutAt(p, at)) return true;
+  return false;
+}
+
+// ---- Reminders. The Android part from 0.16 on keeps the list, looks at the weather in time and shows the notice; every word comes from here.
+const canRemind = /HookTodayShell\/([3-9]|\d\d)/.test(navigator.userAgent), oldShell = /HookTodayShell\/[12]\b/.test(navigator.userAgent);
+function tellPhone(wish) { if (canRemind) location.href = `hooktoday:${wish}`; }
+// Called by the phone after it took the list: may it show notices?
+function remindAnswer(ok) { if (S.muted === !ok) return; S.muted = !ok; redraw(); }
+// Called by the phone after a tap on a notice.
+function showTrips() { tapMore({ tab: 'trips' }); return true; }
+// Seven in the evening of the day before. The second look at the weather: three hours before, never between half past nine and six.
+// Android 12 and later may be an hour late, so a look in the morning leaves two hours.
+const eveOf = (from) => midnight(addDays(localDate(from), -1)) + 19 * HOUR;
+function soonOf(from) {
+  const at = from - 3 * HOUR, m = midnight(localDate(at)), h = (at - m) / HOUR;
+  if (h > 21.5) return m + 21.5 * HOUR;
+  return h >= 6 ? at : from - (m + 6 * HOUR) >= 2 * HOUR ? m + 6 * HOUR : midnight(addDays(localDate(at), -1)) + 21.5 * HOUR;
+}
+// The same rule as for the days of the page: the night until five belongs to the evening before it.
+const shareAt = (at, from) => (from < midnight(localDate(at)) + 29 * HOUR ? 1 : AHEAD);
+function remindList() {
+  const list = [], now = Date.now();
+  if (S.remind) for (const t of S.trips) {
+    const p = placeOf(t.spot); if (!p || t.from <= now) continue;
+    const spot = spotOf(p.id), at = D.points[spot.forecast], none = noNet(p, t.f), m = none ? null : cardFor(p, t.f) ? wayFor(p, t.f) : wayOf(t.f), lack = none ? [] : needed(p, t.f, m, t), hourly = (v) => `&hourly=${v}&timezone=UTC&timeformat=unixtime&forecast_days=3`, sea = at.wave && Number.isFinite(LIMITS[spot.shore][4]);
+    // No sound at night, also when the phone was off or without a connection in the evening.
+    const m0 = midnight(localDate(t.from)), nights = [[m0 - HOUR, m0 + 6 * HOUR], [m0 + 23 * HOUR, m0 + 30 * HOUR]], cut = tripCut(p, t), shut = tripShut(p, t) || cut;
+    const base = { trip: t.id, from: t.from, to: t.to, until: t.from, nights, title: `${L(TRIPT.trip)}: ${dayMonth(t.from)}, ${clock(t.from)}-${clock(t.to)}`,
+      text: `${L(p.name)}. ${cap(nameOf(t.f))}.${shut ? ` ${cut ? L(TRIPT.cut) : T('closed')}` : ''}${!shut && none ? ` ${L(NO_NET)}` : ''}${!shut && m ? ` ${baitText(p, t.f, m)}.` : ''}${!shut && lack.length ? ` ${L(TRIPT.buyYet)}: ${low(missingText(p, t.f, m, t))}.` : ''}`, unsure: L(TRIPT.unsure),
+      bad: Object.fromEntries(['thunder', 'severe', 'swell', 'strong'].map((k) => [k, `${L(UI.careful[k] || UI.careful.strong)}. ${L(TRIPT.wetter)}`])) };
+    const weather = { wind: `https://api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}${hourly('wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code')}`, sea: sea ? `https://marine-api.open-meteo.com/v1/marine?latitude=${at.wave[0]}&longitude=${at.wave[1]}${hourly('wave_height')}` : null,
+      limits: LIMITS[spot.shore].map((x) => (Number.isFinite(x) ? x : null)), severe: [SEVERE.wind, SEVERE.gust], thunder: THUNDER, open: spot.bad || null };
+    for (const [kind, when] of [['eve', eveOf(t.from)], ['soon', soonOf(t.from)]]) if (kind === 'eve' || !shut) list.push({ ...base, id: `${t.id}|${kind}`, kind, at: when, weather: { ...weather, share: shareAt(when, t.from) } });
+  }
+  return { channel: L(TRIPT.channel), trips: S.remind ? S.trips.map((t) => t.id) : [], list };
+}
+const low = (s) => s[0].toLowerCase() + s.slice(1);
+const remindView = () => (canRemind ? `<div class="card remind"><label><input type="checkbox" data-remind ${S.remind ? 'checked' : ''}><b>${L(TRIPT.remind)}</b></label><p>${L(TRIPT.remindP)}</p>${S.remind && S.muted ? `<p class="note" role="status">${L(TRIPT.mute)}</p><button class="line" data-notices>${L(TRIPT.unmute)}</button>` : ''}</div>`
+  : oldShell ? `<div class="card remind"><p>${L(TRIPT.remindOld)}</p>${link('line', 'https://socproof.github.io/hook-today/', L(UI.upd.page))}</div>` : '');
+document.addEventListener('change', (e) => { if (!e.target.dataset || !('remind' in e.target.dataset)) return; S.remind = e.target.checked; S.muted = false; store.set('remind', S.remind); draw(); tellPhone(S.remind ? 'remind-ask' : 'remind'); });
+// No room on the phone: say so and show the plan as it is stored, not one that will be different tomorrow.
+const keepTrips = (was, id) => { if (!saveTrips()) { S.trips = was; S.noRoom = id; } };
+const tripButton = (spot, f, w) => { const on = inPlan(spot, f, w.from); return `<button class="line trip" data-trip="${spot}" data-f="${f}" data-t="${w.from}" data-e="${w.to}" aria-pressed="${on}">${on ? '&#10003; ' : '+ '}${L(on ? TRIPT.on : TRIPT.add)}</button>${S.noRoom === `${spot}-${f}-${w.from}` ? `<p class="note wide" role="status">${L(TRIPT.full)}</p>` : ''}`; };
+const tabs = (on) => `<nav class="dock tabs">${[['now', L(TRIPT.now)], ['map', L(MAPT.tab)], ['trips', L(TRIPT.tab)]].map(([v, t]) => `<button data-tab="${v}" ${v === on ? 'aria-current="page"' : ''}>${t}${v === 'trips' && S.trips.length ? ` <i>${S.trips.length}</i>` : ''}</button>`).join('')}</nav>`;
+
+const riskOf = (p) => (p.rough ? `<p class="note danger">${WARN}<span>${roughText(p)}</span></p>` : '') + healthNote(p);
+// Two trips that cannot both be made: the hours overlap, or the road between them is longer than the gap.
+function clashOf(t, list) {
+  for (const o of list) {
+    if (o === t || o.spot === t.spot || o.from > t.from || (o.from === t.from && list.indexOf(o) > list.indexOf(t))) continue;
+    if (o.to > t.from) return `${L(TRIPT.clash)}: ${L(placeOf(o.spot).name)}. ${L(TRIPT.choose)}`;
+    if (o.to + HOURS.travel(placeOf(t.spot), at0(placeOf(o.spot))) * 60e3 > t.from) return `${L(TRIPT.tight)}: ${L(placeOf(o.spot).name)}.`;
+  }
+  return '';
+}
+// A catch that was not planned here: any place, any past day. Until something is typed, the last trip stands in the fields.
+const freshOf = () => S.fresh || lastTrip() || {};
+function writeForm() {
+  const n = freshOf(), field = (key, k, name, empty) => `<div class="field"><b>${name}</b>${pickButton(key, empty, name)}<input type="hidden" data-w="${k}" value="${esc(n[k] || '')}">${pickPanel(key)}</div>`;
+  return `<details class="region" data-id="write" ${S.open.write ? 'open' : ''}><summary><span><b>${L(TRIPT.write)}</b></span></summary><div class="write">${S.wrote ? `<p role="status"><b>${L(TRIPT.kept)}</b></p>${tellView(S.wrote)}<button class="line" data-more>${L(TRIPT.more)}</button><button class="line" data-unwrite>${L(TRIPT.unwrite)}</button>` : `
+    <label>${L(TRIPT.when)}<input type="date" data-w="day" max="${iso(today())}" value="${n.day || iso(today())}"></label>${S.early ? `<p class="note" role="status">${L(TRIPT.ahead)}</p>` : ''}
+    ${field('wspot', 'spot', L(TRIPT.spot), L(TELL.pickSpot))}${S.noSpot && !n.spot ? `<p class="note" role="status">${L(TELL.pickSpot)}</p>` : ''}
+    ${field('wfish', 'f', L(TRIPT.fish), L(TRIPT.none))}
+    <textarea data-w="note" rows="2" aria-label="${L(TRIPT.note)}" placeholder="${L(TRIPT.note)}">${esc(n.note || '')}</textarea>
+    <div class="pair"><button class="go" data-write="1">${L(TRIPT.yes)}</button><button class="line" data-write="0">${L(TRIPT.no)}</button></div>`}</div></details>`;
+}
+document.addEventListener('input', (e) => { const k = e.target.dataset && e.target.dataset.w; if (k) S.fresh = { ...freshOf(), [k]: e.target.value }; });
+function tripsView() {
+  const now = Date.now(), all = S.trips.filter((t) => placeOf(t.spot)).sort((a, b) => a.from - b.from), next = all.filter((t) => t.to > now), past = all.filter((t) => t.to <= now);
+  const lost = S.trips.filter((t) => !placeOf(t.spot)).map((t) => `<div class="card"><p><b>${NEAR.gone[t.spot] ? esc(L(NEAR.gone[t.spot])) : ''}</b></p><p class="note">${L(TRIPT.lost)}</p><button class="line" data-drop="${esc(t.id)}">${L(TRIPT.drop)}</button></div>`).join('');
+  const name = (t) => `<b>${esc(L(placeOf(t.spot).name))}</b>`;
+  const head = (t) => `<div class="where">${D.fish[t.f] ? fishPic(t.f) : '<span></span>'}<div><span class="hrs">${clock(t.from)}-${clock(t.to)}</span>${name(t)}<span>${cap(nameOf(t.f))}. ${roadText(placeOf(t.spot))}</span></div></div>`;
+  const row = (t, list) => { const p = placeOf(t.spot), cut = tripCut(p, t), shut = tripShut(p, t) || cut, w = !shut && windowAt(p, t.from, t.to, t.f), c = clashOf(t, list), none = noNet(p, t.f), m = !none && wayOf(t.f);
+    return `<div class="card">${head(t)}${cut ? `<p class="note danger">${WARN}<span><b>${L(TRIPT.cut)}</b></span></p>` : shut ? `<p class="note">${T('closed')}</p>` : none ? `<p class="note">${L(NO_NET)}</p>` : w ? `${chance(levelOf(p, w.fish[0], w), t.f)}${careful(w)}${calmLine(p, t.f, w)}` : ''}${riskOf(p)}${goesBack(p, t.f)}${c ? `<p class="note">${esc(c)}</p>` : ''}${m && !shut ? `<button class="go" data-plan="${t.spot}" data-f="${t.f}" data-t="${t.from}" data-e="${t.to}">${L(TRIPT.open)}</button>` : ''}<div class="pair">${shut ? '' : link('line', directions(spotOf(t.spot)), T('route'))}<button class="line" data-drop="${t.id}">${L(TRIPT.drop)}</button></div></div>`; };
+  // The heading says the date the trip starts on: after midnight that is already the next day.
+  const dayOf = (t) => `${cap(dayWord(t.from, t.to))}, ${dayMonth(t.from)}`, days = [...new Set(next.map(dayOf))];
+  const ask = (t) => `<div class="card">${head(t)}<p>${cap(nice(iso(localDate(t.from))))}</p><textarea data-tripnote="${t.id}" rows="2" aria-label="${L(TRIPT.note)}" placeholder="${L(TRIPT.note)}">${esc(t.note || '')}</textarea><div class="pair three"><button class="line" data-went="1" data-id="${t.id}">${L(TRIPT.yes)}</button><button class="line" data-went="0" data-id="${t.id}">${L(TRIPT.no)}</button><button class="line" data-drop="${t.id}">${L(TRIPT.not)}</button></div></div>`;
+  return `<main><div class="top"><p class="brand" style="flex:1">${L(TRIPT.tab)}</p>${langButton()}</div>${S.noRoom ? `<p class="note" role="status">${L(TRIPT.full)}</p>` : ''}${S.dropped ? `<div class="card undo" role="status"><p><b>${L(TRIPT.dropped)}: ${esc(placeOf(S.dropped.spot) ? L(placeOf(S.dropped.spot).name) : '')}</b></p><button class="line" data-undrop>${T('undo')}</button></div>` : ''}
+    ${askCatch()}${lost ? `<div class="cards">${lost}</div>` : ''}
+    ${S.tell ? `<div class="card" id="told"><p role="status"><b>${L(TRIPT.kept)} ${esc(L(placeOf(S.tell.plan.split('/')[0]).name))}: ${L(S.tell.ok ? TRIPT.yes : TRIPT.no).toLowerCase()}</b></p>${tellView(S.tell)}<div class="pair"><button class="go" data-told>${L(TODAY.done)}</button><button class="line" data-untell>${L(S.untold ? TRIPT.unwrite : TELL.del)}</button></div></div>` : ''}
+    ${past.length ? `<h2 class="sec first">${L(TRIPT.went)}</h2><div class="cards">${past.map(ask).join('')}</div>` : ''}
+    ${days.map((d) => { const list = next.filter((t) => dayOf(t) === d); return `<h2 class="sec first">${d}</h2><div class="cards">${list.map((t) => row(t, next)).join('')}</div>`; }).join('')}
+    ${next.length ? remindView() : ''}
+    ${all.length || lost ? '' : `<p class="lead">${L(TRIPT.empty)}</p><p>${L(TRIPT.how)}</p><div class="btns"><button class="go" data-tab="map">${L(MAPT.tab)}</button><button class="line" data-view="list">${L(TODAY.byFish)}</button></div>`}
+    ${writeForm()}
+    ${S.log.length ? `<h2 class="sec">${L(TRIPT.done)}: ${S.log.length}</h2><ul class="avoid">${past_(S.log.length, true)}</ul>` : ''}</main>${tabs('trips')}`;
+}
+const dayMonth = (t) => new Intl.DateTimeFormat(S.lang === 'ru' ? 'ru-RU' : 'en-AU', { weekday: 'short', day: 'numeric', month: 'long', timeZone: TZ }).format(t);
+
+// One fish at one place: opened by a tap on its picture.
+function kindView() {
+  const { id, f, from, to } = S.kind, p = placeOf(id), x = D.fish[f], w = to > Date.now() ? windowAt(p, from, to, f) : null, date = localDate(from), m = wayOf(f), spot = spotOf(id);
+  const limit = () => { if (!x && D.kin[f]) return lawBody(p, [f]); if (!x) return noRule(p, f);
+    if (p.release && !x.pest) return `<p class="note">${L(TODAY.care.release)}</p>`;
+    const { text, stale, old } = limitOf(id, f, date), own = lawsOf(p).filter((i) => lawFits(i, [f]) && !/^Mulloway (here )?from/.test(NEAR.laws[i].en));
+    return `<p${stale ? ' class="note"' : ''}>${esc(text)}</p>${srcLinks(srcAt(p, x))}${old ? `<p class="note">${T('oldRules')}</p>${link('line', D.rules.officialUrl, T('official'))}` : ''}${spot.noEat ? `<p class="note">${funText([f])}</p>` : ''}${own.length ? `<b>${L(TODAY.rules)}</b>${lawList(p, own)}` : ''}`; };
+  return `<main>${backTop()}<section class="hero">${x ? `<span class="pic">${ART[x.art]()}</span>` : ''}<div class="cap"><h1>${cap(nameOf(f))}</h1>${x && S.lang === 'ru' ? `<p>${x.name.en}</p>` : ''}</div></section>
+    <div class="facts">${`<div><b>${esc(L(p.name))}</b>${cap(dayWord(from, to))}, ${clock(from)}-${clock(to)}</div>`}${w ? `${chance(levelOf(p, w.fish[0], w), f)}${careful(w)}${riskOf(p)}${waysPick(p, f)}${m ? `<button class="go" data-plan="${id}" data-f="${f}" data-t="${from}" data-e="${to}">${L(TODAY.steps)}</button>${tripButton(id, f, { from, to })}` : ''}` : to <= Date.now() ? `<p class="note">${L(TRIPT.past)}</p>` : ''}${m && !(w && manyWays(p, f)) ? `<div><b>${L(TODAY.bait)}</b>${baitText(p, f, m)}</div>` : ''}${x ? `<div><b>${L(TRIPT.tell)}</b>${L(x.look)}</div>` : ''}<div><b>${L(TRIPT.rule)}</b>${limit()}</div></div>
+    <div class="btns">${m ? '' : cardFor(p, f) ? `<button class="go" data-tackle="${f}" data-p="${id}">${L(TACKLE.open)}</button>` : `<p>${L(TODAY.noSteps)}</p>`}${x ? `<button class="line" data-fish="${f}">${L(TRIPT.where)}</button>` : ''}</div></main>${tabs('')}`;
+}
+// The other fish of the same place and hours, to change to without leaving the plan.
+function fishSwitch(o) {
+  const p = placeOf(o.spot), { from, to } = o.slot, all = allowed(p, localDate(from)).map((r) => r.f).filter((f) => waysOf(f).length).map((f) => ({ f, s: (windowAt(p, from, to, f) || { s: 0 }).s })), top = Math.max(...all.map((x) => x.s));
+  const list = all.filter((x) => x.f === S.fish || (x.s && x.s >= top * 0.45)).sort((a, b) => b.s - a.s);
+  return list.length > 1 ? `<p class="lead"><b>${L(TRIPT.also)}</b></p><div class="swap" role="group">${list.slice(0, 6).map(({ f }) => `<button data-swap="${f}" data-t="${from}" data-e="${to}" aria-pressed="${f === S.fish}">${fishArt(f)}${fishName(f)}</button>`).join('')}</div>` : '';
+}
+
+// Taps on everything above and on the map. Returns true when the tap was handled.
+function tapMore(d) {
+  S.noRoom = null;
+  if ('notices' in d) { tellPhone('notices'); return true; }
+  if (d.tab) { Object.assign(S, { dropped: null, help: null, walk: null, wrote: false, whenOpen: false, farOpen: false, stack: [], view: d.tab, mapPick: null, q: {}, pk: null, open: {}, stage: 0, saved: false }); draw(); scrollTo(0, 0); }
+  else if (d.trip) {
+    const f = d.f, from = +d.t, was = S.trips, old = S.trips.find((t) => sameTrip(t, d.trip, f, from));
+    if (old) S.trips = S.trips.filter((t) => t !== old); else S.trips = [...was, { id: `${d.trip}-${f}-${from}`, spot: d.trip, f, from, to: +d.e }];
+    keepTrips(was, `${d.trip}-${f}-${from}`);
+    draw();
+  }
+  else if (d.drop) {
+    // The next trip slides under the finger: a second fast tap must not remove it too.
+    if (Date.now() - (S.dropAt || 0) < 600) return true;
+    const was = S.trips, t = was.find((x) => x.id === d.drop); S.trips = was.filter((x) => x !== t); keepTrips(was, d.drop); S.dropAt = Date.now(); S.dropped = S.trips === was ? null : t; draw();
+  }
+  else if ('undrop' in d) { const was = S.trips; if (S.dropped && !was.some((x) => x.id === S.dropped.id)) { S.trips = [...was, S.dropped]; keepTrips(was, S.dropped.id); } S.dropped = null; draw(); }
+  else if (d.went) {
+    const t = S.trips.find((x) => x.id === d.id); if (!t) return true;
+    S.log.push({ at: new Date(t.from).toISOString(), plan: `${t.spot}/${wayOf(t.f) || ''}`, f: t.f, ok: d.went === '1', note: t.note || '', from: t.from, to: t.to, ...(d.went === '1' ? { got: [t.f] } : {}) });
+    if (saveLog()) { S.trips = S.trips.filter((x) => x !== t); saveTrips(); S.tell = S.log[S.log.length - 1]; S.untold = t; S.toldAt = Date.now(); } else { S.log.pop(); S.noRoom = true; }
+    draw(); scrollTo(0, 0);
+  }
+  else if (d.tell) {
+    // A second fast tap on Caught or Nothing lands here.
+    const x = S.log[+d.i]; if (!x || Date.now() - (S.toldAt || 0) < 400) return true;
+    const was = x[d.tell];
+    if (['got', 'why'].includes(d.tell)) { const l = x[d.tell] || []; x[d.tell] = l.includes(d.v) ? l.filter((v) => v !== d.v) : [...l, d.v]; } else x[d.tell] = x[d.tell] === d.v ? undefined : d.v;
+    if (!saveLog()) { x[d.tell] = was; S.noRoom = true; }
+    // Weed on a trip of these hours: the place is not clean tonight either.
+    else if (d.tell === 'why' && d.v === 'weed' && x.to && Date.now() - x.to < 12 * HOUR) { const id = (placeOf(x.plan.split('/')[0]) || {}).id; if (id) { if (x.why.includes('weed')) setWeed(id, 2); else { delete S.weed[id]; store.set('weed', S.weed); saveLog(); } } }
+    draw();
+  }
+  else if (d.edit) { S.tell = S.log[+d.edit] || null; S.untold = null; S.view = 'trips'; draw(); scrollTo(0, 0); }
+  else if ('told' in d) { if (Date.now() - (S.toldAt || 0) < 400) return true; S.tell = null; S.untold = null; draw(); }
+  else if ('untell' in d) {
+    if (Date.now() - (S.toldAt || 0) < 400) return true;
+    const log = S.log, trips = S.trips;
+    S.log = log.filter((x) => x !== S.tell); if (S.untold) S.trips = [...trips, S.untold];
+    if (saveLog() && saveTrips()) { S.tell = null; S.untold = null; } else { S.log = log; S.trips = trips; saveLog(); saveTrips(); S.noRoom = true; }
+    draw();
+  }
+  else if (d.write) {
+    const box = document.querySelector('.write'), v = (k) => box.querySelector(`[data-w="${k}"]`).value, day = v('day') || iso(today()), [y, m, dd] = day.split('-').map(Number);
+    if (day > iso(today())) { S.early = true; S.open.write = true; draw(); return true; }
+    S.early = false;
+    S.noSpot = !v('spot');
+    if (S.noSpot) { S.open.write = true; draw(); return true; }
+    S.log.push({ at: new Date(midnight({ y, m, d: dd }) + 12 * HOUR).toISOString(), plan: `${v('spot')}/${wayOf(v('f')) || ''}`, f: v('f') || undefined, ok: d.write === '1', note: v('note') });
+    if (saveLog()) { S.wrote = S.log[S.log.length - 1]; S.fresh = null; } else { S.log.pop(); S.noRoom = true; }
+    S.open.write = true; draw();
+  }
+  else if ('more' in d) { S.wrote = false; S.open.write = true; draw(); }
+  else if ('unwrite' in d) { const w = S.wrote, day = iso(localDate(Date.parse(w.at))); S.log = S.log.filter((x) => x !== w); saveLog(); S.fresh = { day, spot: w.plan.split('/')[0], f: w.f, note: w.note }; S.wrote = false; S.open.write = true; draw(); }
+  else if (d.kind) open('kind', { kind: { id: d.p, f: d.kind, from: +d.t, to: +d.e } });
+  else if (d.swap) { const when = { from: +d.t, to: +d.e }; Object.assign(S, { fish: d.swap, method: null, when, card: when, stage: 0, open: {}, key: null }); draw(); }
+  else if (d.free) { S.free = iso(addDays(today(), +d.free)); if (!+d.free) S.part = null; else if (S.part === 'last') S.part = 'night'; firstPart(); keepTime(); draw(); }
+  else if (d.morerows) { S.more = { ...S.more, [d.morerows]: true }; draw(); }
+  else if (d.part) { S.part = d.part; S.whenOpen = false; keepTime(); draw(); }
+  else if ('whenopen' in d) { S.whenOpen = true; draw(); }
+  else if (d.zoom) document.getElementById('map').zoomBy(+d.zoom);
+  else if (d.pin) { goPin(d.pin); draw(); document.querySelector('.mapbox').scrollIntoView({ block: 'nearest' }); }
+  else if (d.mappick) open('map', { mapPick: d.mappick, pin: null });
+  else if (d.take) { const side = S.mapPick, other = side === 'a' ? 'b' : 'a'; if (S[other] === d.take) S[other] = S[side]; S[side] = d.take; S.mapPick = null; back(); }
+  else return false;
+  return true;
+}
